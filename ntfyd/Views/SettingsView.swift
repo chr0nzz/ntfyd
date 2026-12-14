@@ -95,6 +95,7 @@ private struct GeneralSettings: View {
 private struct AppearanceSettings: View {
     @AppStorage(Prefs.theme) private var theme = Theme.system.rawValue
     @AppStorage(Prefs.previewLines) private var previewLines = 2
+    @AppStorage(PopoverLayout.key) private var popoverLayout = PopoverLayout.grid.rawValue
 
     var body: some View {
         Form {
@@ -106,6 +107,12 @@ private struct AppearanceSettings: View {
             .pickerStyle(.segmented)
             .onChange(of: theme) { _, value in Theme.apply(value) }
             LabeledContent("Accent", value: "System, Graphite for Multicolor")
+            Picker("Menu bar topics", selection: $popoverLayout) {
+                ForEach(PopoverLayout.allCases) { layout in
+                    Text(layout.title).tag(layout.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
             Picker("Message preview", selection: $previewLines) {
                 Text("1 line").tag(1)
                 Text("2 lines").tag(2)

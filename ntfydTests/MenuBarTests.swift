@@ -78,3 +78,23 @@ struct RecentTopicTests {
         #expect(Topic.byRecent([a, b, c, d]).map(\.name) == ["d", "b", "a", "c"])
     }
 }
+
+@MainActor
+struct TopicCountTests {
+    @Test func countsUnreadAndUrgentPerTopic() {
+        let a = Topic(serverID: UUID(), name: "a")
+        let b = Topic(serverID: UUID(), name: "b")
+        let messages = [
+            StoredMessage(event: NtfyEvent(id: "1", time: 1, topic: "a", message: "x"), topic: a),
+            StoredMessage(event: NtfyEvent(id: "2", time: 2, topic: "a", message: "y"), topic: a),
+            StoredMessage(event: NtfyEvent(id: "3", time: 3, topic: "b", message: "z"), topic: b)
+        ]
+        messages[2].priority = 5
+        let counts = TopicCounts(messages)
+        #expect(counts.unread[a.id] == 2)
+        #expect(counts.unread[b.id] == 1)
+        #expect(counts.total == 3)
+        #expect(counts.urgent == [b.id])
+        #expect(counts.anyUrgent)
+    }
+}

@@ -36,23 +36,43 @@ struct MenuBarContent: View {
     @State private var sending = false
     @State private var sendError: String?
     @AppStorage("quickSendTopic") private var targetRaw = ""
+    @AppStorage(PopoverLayout.key) private var layoutRaw = PopoverLayout.grid.rawValue
+    @AppStorage(PopoverLayout.unreadOnlyKey) private var unreadOnly = false
+    @State private var selected: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
             header
             if servers.isEmpty {
                 EmptyServers(compact: true, onUseNtfySh: { open(.useNtfySh) }, onAddServer: { open(.addServer) })
+                    .padding(.bottom, 10)
             } else {
                 if servers.count > 1 { chips }
                 problems
-                topicSection
-                latestSection
-                if !visibleTopics.isEmpty { quickSend }
+                if PopoverLayout(rawValue: layoutRaw) == .rail {
+                    Divider()
+                    HStack(spacing: 0) {
+                        TopicRail(topics: sortedTopics, counts: TopicCounts(visibleUnread), selected: $selected, subscribe: subscribe)
+                        Divider()
+                        VStack(spacing: 0) {
+                            feedBar
+                            feed
+                        }
+                    }
+                } else {
+                    TopicGrid(topics: sortedTopics, counts: TopicCounts(visibleUnread), selected: $selected, subscribe: subscribe)
+                    Divider()
+                    feedBar
+                    feed
+                }
+                if !visibleTopics.isEmpty {
+                    Divider()
+                    quickSend
+                }
             }
-            Divider()
-            footer
         }
-        .frame(width: 360)
+        .frame(width: 360, height: servers.isEmpty ? nil : 600)
+        .onChange(of: filter) { selected = nil }
     }
 
     private enum Intent {
@@ -67,6 +87,58 @@ struct MenuBarContent: View {
 
     private var visibleUnread: [StoredMessage] {
         unread.filter { filter == nil || $0.serverID == filter }
+    }
+
+    private var sortedTopics: [Topic] {
+        Topic.byRecent(visibleTopics)
+    }
+
+    private var selectedTopic: Topic? {
+        guard let selected else { return nil }
+        return visibleTopics.first { $0.id == selected }
+    }
+
+    private var scopedUnread: [StoredMessage] {
+        guard let topic = selectedTopic else { return visibleUnread }
+        return visibleUnread.filter { $0.topicID == topic.id }
+    }
+
+    private func subscribe() {
+        open(.window(nil))
+        app.sheet = .subscribe(serverID: filter)
+    }
+
+    private var feedBar: some View {
+        HStack(spacing: 8) {
+            Text(selectedTopic?.title ?? "All topics")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Picker("Show", selection: $unreadOnly) {
+                Text("All").tag(false)
+                Text("Unread").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+
+    private var feed: some View {
+        PopoverFeed(
+            topicID: selectedTopic?.id,
+            serverID: filter,
+            unreadOnly: unreadOnly,
+            topics: Dictionary(topics.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        ) { message in
+            open(.window(.init(item: .topic(message.topicID), message: message.key)))
+        }
+        .frame(maxHeight: .infinity)
     }
 
     private var serverNames: [UUID: String] {
@@ -94,10 +166,10 @@ struct MenuBarContent: View {
                 .disabled(topics.isEmpty)
                 .help("New message")
                 Button("Mark All Read", systemImage: "checkmark.circle") {
-                    app.library.markAllRead(visibleUnread)
+                    app.library.markAllRead(scopedUnread)
                 }
-                .disabled(visibleUnread.isEmpty)
-                .help("Mark all read")
+                .disabled(scopedUnread.isEmpty)
+                .help(selectedTopic == nil ? "Mark all read" : "Mark \(selectedTopic?.title ?? "") read")
                 Menu {
                     if app.isMuted {
                         Button("Unmute") { app.unmute() }
@@ -115,6 +187,10 @@ struct MenuBarContent: View {
                 .help(app.isMuted ? "Muted" : "Mute notifications")
                 Button("Open ntfyd", systemImage: "macwindow") { open(.window(nil)) }
                     .help("Open ntfyd")
+                Button("Settings", systemImage: "gearshape") { app.openSettings?() }
+                    .help("Settings")
+                Button("Quit", systemImage: "power") { NSApp.terminate(nil) }
+                    .help("Quit ntfyd")
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
@@ -191,126 +267,34 @@ struct MenuBarContent: View {
         }
     }
 
-    private var topicSection: some View {
-        let counts = Dictionary(grouping: unread, by: \.topicID).mapValues(\.count)
-        let sorted = Topic.byRecent(visibleTopics)
-        let shown = Array(sorted.prefix(5))
-        let names = serverNames
-        return VStack(alignment: .leading, spacing: 1) {
-            SectionTitle(title: "Topics") {
-                Button("Subscribe", systemImage: "plus") { open(.window(nil)); app.sheet = .subscribe(serverID: filter) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .help("Subscribe to topic")
-            }
-            if shown.isEmpty {
-                Text("No topics yet")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 4)
-            }
-            ForEach(shown) { topic in
-                Button {
-                    open(.window(.init(item: .topic(topic.id))))
-                } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: topic.glyph)
-                            .font(.system(size: 12))
-                            .frame(width: 22, height: 22)
-                            .background(.quaternary, in: .rect(cornerRadius: 6))
-                        Text(topic.title)
-                            .lineLimit(1)
-                        if servers.count > 1 {
-                            Text(names[topic.serverID] ?? "")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                        if topic.isMuted {
-                            Image(systemName: "bell.slash").font(.caption).foregroundStyle(.secondary)
-                        }
-                        if let count = counts[topic.id], count > 0 {
-                            CountBadge(count: count, urgent: unread.contains { $0.topicID == topic.id && $0.priority >= 5 })
-                        }
-                    }
-                }
-                .buttonStyle(RowButtonStyle())
-            }
-            if sorted.count > shown.count {
-                Button {
-                    open(.window(nil))
-                } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: "ellipsis")
-                            .frame(width: 22, height: 22)
-                            .background(.quaternary, in: .rect(cornerRadius: 6))
-                        Text("\(sorted.count - shown.count) more topics")
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption)
-                    }
-                    .foregroundStyle(.secondary)
-                }
-                .buttonStyle(RowButtonStyle())
-            }
-        }
-        .padding(.bottom, 6)
-    }
-
-    private var latestSection: some View {
-        let latest = Array(visibleUnread.prefix(3))
-        let byID = Dictionary(topics.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return VStack(alignment: .leading, spacing: 1) {
-            SectionTitle(title: "Latest") {
-                if !latest.isEmpty {
-                    Button("Mark all read") { app.library.markAllRead(visibleUnread) }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                }
-            }
-            if latest.isEmpty {
-                Text("No unread messages")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 4)
-            }
-            ForEach(latest, id: \.key) { message in
-                Button {
-                    open(.window(.init(item: .topic(message.topicID), message: message.key)))
-                } label: {
-                    MessageRow(message: message, topic: byID[message.topicID])
-                        .contentShape(.rect)
-                }
-                .buttonStyle(RowButtonStyle())
-                .contextMenu { MessageMenu(message: message) }
-            }
-        }
-        .padding(.bottom, 8)
-    }
-
     private var target: Topic? {
-        visibleTopics.first { $0.id.uuidString == targetRaw } ?? visibleTopics.first
+        selectedTopic ?? visibleTopics.first { $0.id.uuidString == targetRaw } ?? visibleTopics.first
     }
 
     private var quickSend: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Menu {
-                    ForEach(visibleTopics) { topic in
-                        Button(servers.count > 1 ? "\(topic.title) · \(serverNames[topic.serverID] ?? "")" : topic.title) {
-                            targetRaw = topic.id.uuidString
-                        }
-                    }
-                } label: {
-                    Text("#\(target?.name ?? "")")
+                if let topic = selectedTopic {
+                    Text("#\(topic.name)")
                         .fontWeight(.medium)
                         .lineLimit(1)
+                        .fixedSize()
+                } else {
+                    Menu {
+                        ForEach(visibleTopics) { topic in
+                            Button(servers.count > 1 ? "\(topic.title) · \(serverNames[topic.serverID] ?? "")" : topic.title) {
+                                targetRaw = topic.id.uuidString
+                            }
+                        }
+                    } label: {
+                        Text("#\(target?.name ?? "")")
+                            .fontWeight(.medium)
+                            .lineLimit(1)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
+                    .fixedSize()
                 }
-                .menuStyle(.button)
-                .buttonStyle(.borderless)
-                .fixedSize()
                 TextField("Send a message", text: $draft)
                     .textFieldStyle(.plain)
                     .onSubmit(send)
@@ -343,7 +327,7 @@ struct MenuBarContent: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, 10)
+        .padding(.vertical, 8)
     }
 
     private func send() {
@@ -362,18 +346,6 @@ struct MenuBarContent: View {
         }
     }
 
-    private var footer: some View {
-        HStack(spacing: 4) {
-            Button("Open ntfyd", systemImage: "macwindow") { open(.window(nil)) }
-            Button("Settings", systemImage: "gearshape") { app.openSettings?() }
-            Button("Quit", systemImage: "power") {
-                NSApp.terminate(nil)
-            }
-        }
-        .buttonStyle(FooterButtonStyle())
-        .padding(6)
-    }
-
     private func open(_ intent: Intent) {
         switch intent {
         case let .window(route):
@@ -388,26 +360,6 @@ struct MenuBarContent: View {
         } else {
             DockPolicy.present(.main) { openWindow(id: WindowID.main) }
         }
-    }
-}
-
-private struct SectionTitle<Trailing: View>: View {
-    let title: String
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Spacer()
-            trailing
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 4)
-        .padding(.bottom, 2)
     }
 }
 
@@ -459,23 +411,6 @@ struct RowButtonStyle: ButtonStyle {
             .contentShape(.rect(cornerRadius: 8))
             .background(.quaternary.opacity(hovering || configuration.isPressed ? 1 : 0), in: .rect(cornerRadius: 8))
             .padding(.horizontal, 4)
-            .onHover { hovering = $0 }
-    }
-}
-
-struct FooterButtonStyle: ButtonStyle {
-    @State private var hovering = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.callout)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-            .contentShape(.rect(cornerRadius: 8))
-            .background(
-                .quaternary.opacity(hovering || configuration.isPressed ? 1 : 0),
-                in: .rect(cornerRadius: 8)
-            )
             .onHover { hovering = $0 }
     }
 }
