@@ -87,6 +87,7 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -112,6 +113,7 @@ private struct AppearanceSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -139,6 +141,7 @@ private struct AdvancedSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
         .confirmationDialog("Clear all messages?", isPresented: $confirmClear) {
             Button("Clear All Messages", role: .destructive) { app.library.clearEverything() }
@@ -177,6 +180,7 @@ private struct NotificationSettings: View {
                 .foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
         .task { await app.notifier.refreshStatus() }
     }
