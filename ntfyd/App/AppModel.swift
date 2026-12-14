@@ -97,6 +97,7 @@ final class AppModel {
     init() {
         let testing = AppModel.isTesting
         container = AppStore.makeContainer(inMemory: testing)
+        Ingest.backfillLastMessage(in: container.mainContext)
         hub = ConnectionHub(container: container)
         notifier = Notifier()
         syncer = AccountSyncer(container: container, hub: hub)

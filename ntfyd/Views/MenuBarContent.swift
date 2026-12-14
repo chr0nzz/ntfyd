@@ -193,7 +193,7 @@ struct MenuBarContent: View {
 
     private var topicSection: some View {
         let counts = Dictionary(grouping: unread, by: \.topicID).mapValues(\.count)
-        let sorted = visibleTopics.sorted { (counts[$0.id] ?? 0) > (counts[$1.id] ?? 0) }
+        let sorted = Topic.byRecent(visibleTopics)
         let shown = Array(sorted.prefix(5))
         let names = serverNames
         return VStack(alignment: .leading, spacing: 1) {

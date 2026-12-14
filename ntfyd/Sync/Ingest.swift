@@ -50,10 +50,33 @@ enum Ingest {
             current.isRead = false
             current.isHidden = false
             current.receivedAt = .now
+            touch(topic, incoming)
             return .updated
         }
-        context.insert(StoredMessage(event: event, topic: topic))
+        let stored = StoredMessage(event: event, topic: topic)
+        context.insert(stored)
+        touch(topic, stored.time)
         return .inserted
+    }
+
+    private static func touch(_ topic: Topic, _ time: Date) {
+        if topic.lastMessageAt.map({ time > $0 }) ?? true {
+            topic.lastMessageAt = time
+        }
+    }
+
+    static func backfillLastMessage(in context: ModelContext) {
+        guard let topics = try? context.fetch(FetchDescriptor<Topic>(predicate: #Predicate { $0.lastMessageAt == nil })) else { return }
+        for topic in topics {
+            let id = topic.id
+            var descriptor = FetchDescriptor<StoredMessage>(
+                predicate: #Predicate { $0.topicID == id },
+                sortBy: [SortDescriptor(\.time, order: .reverse)]
+            )
+            descriptor.fetchLimit = 1
+            topic.lastMessageAt = (try? context.fetch(descriptor).first)?.time
+        }
+        try? context.save()
     }
 
     static func latest(sequence: String, topicID: UUID, in context: ModelContext) -> StoredMessage? {

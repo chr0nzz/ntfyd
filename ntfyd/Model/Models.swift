@@ -61,6 +61,7 @@ final class Topic {
     var createdAt: Date
     var fromAccount: Bool = false
     var reservation: String = ""
+    var lastMessageAt: Date?
 
     init(serverID: UUID, name: String, displayName: String = "", glyph: String = Topic.defaultGlyph, history: String = "all", order: Int = 0) {
         id = UUID()
@@ -85,6 +86,17 @@ final class Topic {
     var isMuted: Bool {
         guard let mutedUntil else { return false }
         return mutedUntil > .now
+    }
+
+    static func byRecent(_ topics: [Topic]) -> [Topic] {
+        topics.enumerated().sorted { a, b in
+            switch (a.element.lastMessageAt, b.element.lastMessageAt) {
+            case let (x?, y?) where x != y: return x > y
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return a.offset < b.offset
+            }
+        }.map(\.element)
     }
 }
 

@@ -64,3 +64,17 @@ struct OwnMessageTests {
         #expect(!hub.consumeOwn(event("same"), topicID: topic))
     }
 }
+
+@MainActor
+struct RecentTopicTests {
+    @Test func newestMessageFirstThenAddedOrder() {
+        let server = UUID()
+        let a = Topic(serverID: server, name: "a")
+        let b = Topic(serverID: server, name: "b")
+        let c = Topic(serverID: server, name: "c")
+        let d = Topic(serverID: server, name: "d")
+        b.lastMessageAt = Date(timeIntervalSince1970: 100)
+        d.lastMessageAt = Date(timeIntervalSince1970: 200)
+        #expect(Topic.byRecent([a, b, c, d]).map(\.name) == ["d", "b", "a", "c"])
+    }
+}

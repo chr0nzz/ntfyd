@@ -30,6 +30,23 @@ struct IngestTests {
         #expect(topic.cursor == 100)
     }
 
+    @Test func lastMessageTimeFollowsNewestMessage() {
+        #expect(topic.lastMessageAt == nil)
+        Ingest.apply(event("a", 200), to: topic, in: context)
+        #expect(topic.lastMessageAt == Date(timeIntervalSince1970: 200))
+        Ingest.apply(event("b", 150), to: topic, in: context)
+        #expect(topic.lastMessageAt == Date(timeIntervalSince1970: 200))
+        Ingest.apply(event("c", 300, sequence: "a"), to: topic, in: context)
+        #expect(topic.lastMessageAt == Date(timeIntervalSince1970: 300))
+    }
+
+    @Test func backfillUsesStoredMessages() throws {
+        Ingest.apply(event("a", 400), to: topic, in: context)
+        topic.lastMessageAt = nil
+        Ingest.backfillLastMessage(in: context)
+        #expect(topic.lastMessageAt == Date(timeIntervalSince1970: 400))
+    }
+
     @Test func updateBySequenceReplacesContent() throws {
         Ingest.apply(event("a", 100, sequence: "dl", body: "10%"), to: topic, in: context)
         try messages().first?.isRead = true
