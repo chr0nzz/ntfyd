@@ -104,7 +104,7 @@ targets:
         Release:
           CODE_SIGN_STYLE: Manual
           CODE_SIGN_IDENTITY: Developer ID Application
-          PROVISIONING_PROFILE_SPECIFIER: ntfyd Direct
+          PROVISIONING_PROFILE_SPECIFIER: ntfyd
   ntfydTests:
     type: bundle.unit-test
     platform: macOS

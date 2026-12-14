@@ -145,7 +145,7 @@ jobs:
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Developer ID Application</string>
             <key>provisioningProfiles</key>
-            <dict><key>$BUNDLE_ID</key><string>ntfyd Direct</string></dict>
+            <dict><key>$BUNDLE_ID</key><string>ntfyd</string></dict>
           </dict>
           </plist>
           EOF
