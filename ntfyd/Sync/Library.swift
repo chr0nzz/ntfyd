@@ -155,14 +155,44 @@ struct Library {
     }
 
     func publish(topicID: UUID, message: String, title: String? = nil) async throws {
+        var draft = PublishDraft(topic: "")
+        draft.message = message
+        draft.title = title ?? ""
+        try await publish(draft, topicID: topicID)
+    }
+
+    func target(_ topicID: UUID) throws -> (topic: Topic, server: Server, base: URL) {
         var topicQuery = FetchDescriptor<Topic>(predicate: #Predicate { $0.id == topicID })
         topicQuery.fetchLimit = 1
-        guard let topic = try? context.fetch(topicQuery).first else { throw ClientError.invalidURL }
+        guard let topic = try? context.fetch(topicQuery).first else { throw DraftError.topic }
         let serverID = topic.serverID
         var serverQuery = FetchDescriptor<Server>(predicate: #Predicate { $0.id == serverID })
         serverQuery.fetchLimit = 1
-        guard let server = try? context.fetch(serverQuery).first, let base = Endpoint.normalize(server.baseURL) else { throw ClientError.invalidURL }
-        hub.expectOwn(topicID: topic.id, message: message, title: title ?? "")
-        _ = try await NtfyClient.publish(base: base, topic: topic.name, message: message, title: title, credentials: Self.credentials(for: server))
+        guard let server = try? context.fetch(serverQuery).first else { throw DraftError.topic }
+        return (topic, server, try Endpoint.server(server.baseURL))
+    }
+
+    @discardableResult
+    func publish(_ input: PublishDraft, topicID: UUID) async throws -> NtfyEvent {
+        let (topic, server, base) = try target(topicID)
+        var draft = input
+        draft.topic = topic.name
+        try PublishRequest.validate(draft)
+        let credentials = Self.credentials(for: server)
+        let own = draft.delivery == .now
+        if own {
+            hub.expectOwn(topicID: topic.id, message: draft.expectedMessage, title: draft.title)
+        }
+        let data: Data
+        if let file = draft.file {
+            let scoped = file.startAccessingSecurityScopedResource()
+            defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+            data = try await NtfyClient.upload(PublishRequest.uploadRequest(draft, base: base, credentials: credentials), file: file)
+        } else {
+            data = try await NtfyClient.send(PublishRequest.jsonRequest(draft, base: base, credentials: credentials))
+        }
+        let event = try NtfyClient.decode(NtfyEvent.self, from: data)
+        if own { hub.expectOwn(id: event.id) }
+        return event
     }
 }

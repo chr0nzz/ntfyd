@@ -53,7 +53,7 @@ enum NtfyClient {
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
-        configuration.timeoutIntervalForResource = 60
+        configuration.timeoutIntervalForResource = 600
         configuration.httpAdditionalHeaders = ["User-Agent": userAgent]
         return URLSession(configuration: configuration)
     }()
@@ -85,6 +85,21 @@ enum NtfyClient {
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            throw ClientError.unreachable(error.localizedDescription)
+        }
+        guard let http = response as? HTTPURLResponse else { throw ClientError.badResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw ClientError.http(http.statusCode, NtfyServerError.message(from: data))
+        }
+        return data
+    }
+
+    static func upload(_ request: URLRequest, file: URL) async throws -> Data {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.upload(for: request, fromFile: file)
         } catch let error as URLError {
             throw ClientError.unreachable(error.localizedDescription)
         }

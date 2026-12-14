@@ -86,6 +86,13 @@ struct MenuBarContent: View {
             }
             Spacer()
             HStack(spacing: 2) {
+                Button("New Message", systemImage: "square.and.pencil") {
+                    app.sheet = .compose(topicID: target?.id, text: draft)
+                    draft = ""
+                    open(.window(nil))
+                }
+                .disabled(topics.isEmpty)
+                .help("New message")
                 Button("Mark All Read", systemImage: "checkmark.circle") {
                     app.library.markAllRead(visibleUnread)
                 }

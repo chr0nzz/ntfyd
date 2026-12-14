@@ -8,11 +8,13 @@ final class AppModel {
     enum Sheet: Identifiable, Equatable {
         case addServer
         case subscribe(serverID: UUID?)
+        case compose(topicID: UUID?, text: String)
 
         var id: String {
             switch self {
             case .addServer: "addServer"
             case let .subscribe(serverID): "subscribe-\(serverID?.uuidString ?? "")"
+            case let .compose(topicID, _): "compose-\(topicID?.uuidString ?? "")"
             }
         }
     }

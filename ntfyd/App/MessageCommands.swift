@@ -10,6 +10,13 @@ struct MessageCommands: Commands {
     @FocusedValue(\.messageKey) private var key: String?
 
     var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Message…") {
+                app.sheet = .compose(topicID: nil, text: "")
+                app.openMain?()
+            }
+            .keyboardShortcut("n")
+        }
         CommandMenu("Message") {
             let message = key.flatMap { app.library.message(key: $0) }
             Button(message?.isRead == false ? "Mark as Read" : "Mark as Unread") {

@@ -33,6 +33,7 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.files.downloads.read-write: true
+        com.apple.security.files.user-selected.read-only: true
     info:
       path: ntfyd/Info.plist
       properties:

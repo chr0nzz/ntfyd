@@ -9,6 +9,12 @@ struct MainWindow: View {
     @State private var query = ""
     @State private var pendingMessage: String?
 
+    private var contextTopic: UUID? {
+        if case let .topic(id) = selection { return id }
+        if let message, let stored = app.library.message(key: message) { return stored.topicID }
+        return nil
+    }
+
     private func applyRoute() {
         guard let route = app.route else { return }
         app.route = nil
@@ -34,12 +40,24 @@ struct MainWindow: View {
                 EmptyServers(onUseNtfySh: app.useNtfySh, onAddServer: { app.sheet = .addServer })
             } else {
                 MessageDetail(key: message)
+                    .safeAreaInset(edge: .bottom) {
+                        if let contextTopic {
+                            QuickComposeBar(topicID: contextTopic)
+                                .id(contextTopic)
+                        }
+                    }
             }
         }
         .frame(minWidth: 900, minHeight: 520)
         .searchable(text: $query, placement: .sidebar, prompt: "Search")
         .focusedSceneValue(\.messageKey, message)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Message", systemImage: "square.and.pencil") {
+                    app.sheet = .compose(topicID: contextTopic, text: "")
+                }
+                .disabled(servers.isEmpty)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu("Add", systemImage: "plus") {
                     Button("Subscribe to Topic…") { app.sheet = .subscribe(serverID: nil) }
@@ -58,6 +76,8 @@ struct MainWindow: View {
                 SubscribeSheet(preferred: serverID) { topicID in
                     selection = .topic(topicID)
                 }
+            case let .compose(topicID, text):
+                ComposeSheet(preferred: topicID ?? contextTopic, initialText: text)
             }
         }
         .onChange(of: selection) {

@@ -36,6 +36,13 @@ final class ConnectionHub {
     @ObservationIgnored private var online = true
     @ObservationIgnored private var asleep = false
     @ObservationIgnored private var ownPending: [OwnMessage] = []
+    @ObservationIgnored private var ownIDs: [String] = []
+
+    func expectOwn(id: String) {
+        guard !id.isEmpty, !ownIDs.contains(id) else { return }
+        ownIDs.append(id)
+        if ownIDs.count > 200 { ownIDs.removeFirst(ownIDs.count - 200) }
+    }
 
     struct OwnMessage {
         var topicID: UUID
@@ -50,10 +57,18 @@ final class ConnectionHub {
 
     func consumeOwn(_ event: NtfyEvent, topicID: UUID, now: Date = .now) -> Bool {
         ownPending.removeAll { now.timeIntervalSince($0.at) > 60 }
+        if let index = ownIDs.firstIndex(of: event.id) {
+            ownIDs.remove(at: index)
+            if let pending = ownPending.firstIndex(where: { $0.topicID == topicID && $0.message == (event.message ?? "") && $0.title == (event.title ?? "") }) {
+                ownPending.remove(at: pending)
+            }
+            return true
+        }
         guard let index = ownPending.firstIndex(where: {
             $0.topicID == topicID && $0.message == (event.message ?? "") && $0.title == (event.title ?? "")
         }) else { return false }
         ownPending.remove(at: index)
+        if !event.id.isEmpty { ownIDs.append(event.id) }
         return true
     }
 
