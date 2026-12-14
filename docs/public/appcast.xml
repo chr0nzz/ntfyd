@@ -1,8 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <title>ntfyd</title>
     <link>https://ntfyd.xyzlab.dev/appcast.xml</link>
     <language>en</language>
+    <item>
+      <title>Version 1.0.0</title>
+      <pubDate>Mon, 14 Dec 2026 17:36:29 GMT</pubDate>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description>&lt;p&gt;First release.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Native notifications for ntfy, with images, action buttons and urgent messages that break through Focus&lt;/li&gt;&lt;li&gt;Menu bar with your topics as a grid or a rail, the latest messages and quick send&lt;/li&gt;&lt;li&gt;Inbox with markdown, attachments, search and saved messages&lt;/li&gt;&lt;li&gt;Send with priority, tags, attachments, action buttons and scheduled delivery&lt;/li&gt;&lt;li&gt;ntfy.sh and your own servers, with account sync for subscriptions, reservations and read state&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Needs macOS 26 or later. Also on the &lt;a href="https://apps.apple.com/app/id6846915855"&gt;Mac App Store&lt;/a&gt;.&lt;/p&gt;</description>
+      <enclosure url="https://github.com/chr0nzz/ntfyd/releases/download/v1.0.0/ntfyd-1.0.0.dmg" length="4772091" type="application/octet-stream" sparkle:edSignature="8NecW1X1fsRKsFxAGt9dPCEN5Vprytnu+QEg9Qk+XfKoKKZmmYRs330ZCW94zTHeJO+nfGvTA9GBR7AchzsgCA==" />
+    </item>
   </channel>
 </rss>
