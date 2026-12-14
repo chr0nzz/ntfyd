@@ -177,4 +177,8 @@ final class StoredMessage {
     var isMarkdown: Bool {
         contentType.lowercased().hasPrefix("text/markdown")
     }
+
+    var previewBody: String {
+        isMarkdown ? Markdown.plain(body) : body
+    }
 }

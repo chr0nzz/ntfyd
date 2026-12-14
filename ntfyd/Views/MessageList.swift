@@ -154,7 +154,7 @@ struct MessageRow: View {
                         .monospacedDigit()
                 }
                 if !message.body.isEmpty {
-                    Text(message.body)
+                    Text(message.previewBody)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(previewLines)

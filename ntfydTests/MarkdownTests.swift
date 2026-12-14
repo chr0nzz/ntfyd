@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import ntfyd
 
@@ -36,5 +37,17 @@ struct MarkdownTests {
     @Test func inlineFallsBackOnBadMarkdown() {
         #expect(String(Markdown.inline("**bold** text").characters) == "bold text")
         #expect(String(Markdown.inline("[x](").characters).contains("x"))
+    }
+}
+
+@MainActor
+struct PreviewBodyTests {
+    @Test func markdownIsStrippedForPreviews() {
+        let topic = Topic(serverID: UUID(), name: "ci")
+        let message = StoredMessage(event: NtfyEvent(id: "1", time: 1, topic: "ci", message: "Pipeline **#482** on `main` failed"), topic: topic)
+        message.contentType = "text/markdown"
+        #expect(message.previewBody == "Pipeline #482 on main failed")
+        message.contentType = ""
+        #expect(message.previewBody == "Pipeline **#482** on `main` failed")
     }
 }

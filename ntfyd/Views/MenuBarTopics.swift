@@ -314,7 +314,7 @@ struct CompactMessageRow: View {
                     .foregroundStyle(message.isRead ? .secondary : .primary)
                     .lineLimit(1)
                 if !message.body.isEmpty {
-                    Text(message.body)
+                    Text(message.previewBody)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
