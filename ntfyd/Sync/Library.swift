@@ -281,4 +281,16 @@ struct Library {
         try? context.save()
         notifier?.removeThreads(Set(all.map(\.topicID)))
     }
+
+    func updateTopic(_ topic: Topic, displayName: String, glyph: String, minPriority: Int) {
+        let name = displayName.trimmingCharacters(in: .whitespaces)
+        let renamed = name != topic.displayName
+        topic.displayName = name
+        topic.glyph = glyph
+        topic.minPriority = min(max(minPriority, 1), 5)
+        try? context.save()
+        if renamed, let syncer {
+            Task { await syncer.renamed(topic) }
+        }
+    }
 }

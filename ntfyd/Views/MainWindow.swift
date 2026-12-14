@@ -78,6 +78,8 @@ struct MainWindow: View {
                 }
             case let .compose(topicID, text):
                 ComposeSheet(preferred: topicID ?? contextTopic, initialText: text)
+            case let .editTopic(id):
+                EditTopicSheet(topicID: id)
             }
         }
         .onChange(of: selection) {

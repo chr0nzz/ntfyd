@@ -64,4 +64,16 @@ struct SettingsTests {
         #expect(Theme(rawValue: "dark") == .dark)
         #expect(Theme.allCases.count == 3)
     }
+
+    @Test func updateTopicClampsAndTrims() {
+        let topic = Topic(serverID: UUID(), name: "alerts")
+        container.mainContext.insert(topic)
+        library.updateTopic(topic, displayName: "  Alerts  ", glyph: "bell", minPriority: 9)
+        #expect(topic.displayName == "Alerts")
+        #expect(topic.glyph == "bell")
+        #expect(topic.minPriority == 5)
+        library.updateTopic(topic, displayName: "", glyph: "bell", minPriority: 0)
+        #expect(topic.title == "alerts")
+        #expect(topic.minPriority == 1)
+    }
 }

@@ -116,6 +116,8 @@ struct Sidebar: View {
                         .badge(counts[topic.id] ?? 0)
                         .tag(SidebarItem.topic(topic.id))
                         .contextMenu {
+                            Button("Edit Topic…") { app.sheet = .editTopic(topic.id) }
+                            Divider()
                             Button("Mark All Read") { app.library.markAllRead(topicID: topic.id) }
                             Menu("Notifications") {
                                 Picker("Notify for", selection: Binding(get: { topic.minPriority }, set: { app.library.setMinPriority(topic, $0) })) {

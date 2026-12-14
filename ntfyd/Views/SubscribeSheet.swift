@@ -17,10 +17,6 @@ struct SubscribeSheet: View {
     @State private var working = false
     @State private var error: String?
 
-    static let glyphs = [
-        "number", "bell", "video", "house", "exclamationmark.triangle", "paperplane",
-        "externaldrive", "waveform.path.ecg", "server.rack", "shippingbox", "gearshape", "envelope",
-    ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -46,20 +42,7 @@ struct SubscribeSheet: View {
                 }
                 TextField("Display name", text: $displayName, prompt: Text("Optional"))
                 LabeledContent("Icon") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 4), count: 6), spacing: 4) {
-                        ForEach(Self.glyphs, id: \.self) { symbol in
-                            Button {
-                                glyph = symbol
-                            } label: {
-                                Image(systemName: symbol)
-                                    .frame(width: 30, height: 30)
-                                    .foregroundStyle(glyph == symbol ? AnyShapeStyle(.background) : AnyShapeStyle(.secondary))
-                                    .background(glyph == symbol ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 8))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(symbol)
-                        }
-                    }
+                    GlyphPicker(selection: $glyph)
                 }
                 Picker("History", selection: $history) {
                     Text("All").tag("all")
@@ -157,4 +140,31 @@ struct PriorityLevel {
         PriorityLevel(value: 4, title: "High and urgent"),
         PriorityLevel(value: 5, title: "Urgent only"),
     ]
+}
+
+struct GlyphPicker: View {
+    @Binding var selection: String
+
+    static let glyphs = [
+        "number", "bell", "video", "house", "exclamationmark.triangle", "paperplane",
+        "externaldrive", "waveform.path.ecg", "server.rack", "shippingbox", "gearshape", "envelope",
+        "cpu", "network", "lock.shield", "cloud", "bolt", "cart",
+    ]
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 4), count: 6), spacing: 4) {
+            ForEach(Self.glyphs, id: \.self) { symbol in
+                Button {
+                    selection = symbol
+                } label: {
+                    Image(systemName: symbol)
+                        .frame(width: 30, height: 30)
+                        .foregroundStyle(selection == symbol ? AnyShapeStyle(.background) : AnyShapeStyle(.secondary))
+                        .background(selection == symbol ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(symbol)
+            }
+        }
+    }
 }

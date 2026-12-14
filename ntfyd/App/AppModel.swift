@@ -10,12 +10,14 @@ final class AppModel {
         case addServer
         case subscribe(serverID: UUID?)
         case compose(topicID: UUID?, text: String)
+        case editTopic(UUID)
 
         var id: String {
             switch self {
             case .addServer: "addServer"
             case let .subscribe(serverID): "subscribe-\(serverID?.uuidString ?? "")"
             case let .compose(topicID, _): "compose-\(topicID?.uuidString ?? "")"
+            case let .editTopic(id): "edit-\(id.uuidString)"
             }
         }
     }

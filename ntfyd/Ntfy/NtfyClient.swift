@@ -149,6 +149,13 @@ enum NtfyClient {
         _ = try await send(request(Endpoint.api(base: base, "v1/account/subscription"), method: "POST", credentials: credentials, body: body))
     }
 
+    static func renameSubscription(base: URL, topic: String, displayName: String?, credentials: Credentials) async throws {
+        var fields: [String: Any] = ["base_url": base.absoluteString, "topic": topic]
+        fields["display_name"] = (displayName?.isEmpty ?? true) ? NSNull() : displayName
+        let body = try JSONSerialization.data(withJSONObject: fields)
+        _ = try await send(request(Endpoint.api(base: base, "v1/account/subscription"), method: "PATCH", credentials: credentials, body: body))
+    }
+
     static func removeSubscription(base: URL, topic: String, credentials: Credentials) async throws {
         var request = request(Endpoint.api(base: base, "v1/account/subscription"), method: "DELETE", credentials: credentials)
         request.setValue(base.absoluteString, forHTTPHeaderField: "X-BaseURL")

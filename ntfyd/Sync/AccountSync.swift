@@ -181,6 +181,15 @@ final class AccountSyncer {
         }
     }
 
+    func renamed(_ topic: Topic) async {
+        guard let server = server(topic.serverID), server.syncSubscriptions, topic.fromAccount, let base = try? Endpoint.server(server.baseURL) else { return }
+        do {
+            try await NtfyClient.renameSubscription(base: base, topic: topic.name, displayName: topic.displayName, credentials: Library.credentials(for: server))
+        } catch {
+            server.syncError = error.localizedDescription
+        }
+    }
+
     func unsubscribed(serverID: UUID, name: String) async {
         guard let server = server(serverID), server.syncSubscriptions, let base = try? Endpoint.server(server.baseURL) else { return }
         do {

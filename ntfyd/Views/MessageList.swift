@@ -65,6 +65,14 @@ struct MessageList: View {
         .navigationTitle(title(byID))
         .navigationSubtitle("\(visible.filter { !$0.isRead }.count) unread")
         .toolbar {
+            if case let .topic(id) = scope {
+                ToolbarItem {
+                    Button("Edit Topic", systemImage: "slider.horizontal.3") {
+                        app.sheet = .editTopic(id)
+                    }
+                    .help("Edit topic")
+                }
+            }
             ToolbarItem {
                 Button("Mark All Read", systemImage: "checkmark.circle") {
                     app.library.markAllRead(visible)

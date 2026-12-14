@@ -389,4 +389,35 @@ struct LiveTests {
         #expect(account.username == Self.user)
         try await NtfyClient.revokeToken(base: base, token: pasted)
     }
+
+    @Test(.enabled(if: !LiveEnv.user.isEmpty)) func editedDisplayNameSyncsToAccount() async throws {
+        let base = Self.server!
+        let container = AppStore.makeContainer(inMemory: true)
+        let hub = ConnectionHub(container: container)
+        let syncer = AccountSyncer(container: container, hub: hub)
+        let library = Library(container: container, hub: hub, syncer: syncer)
+        let result = try await ServerProbe(base: base, auth: .basic, username: Self.user, password: Self.password, token: "", label: "ntfyd tests").run()
+        let credentials = Credentials.token(result.secret ?? "")
+        let server = try library.addServer(name: "live", base: base, auth: result.auth, username: result.username, secret: result.secret, syncSubscriptions: true)
+        defer { hub.stopAll(); library.removeServer(server.id) }
+        let topic = try library.addTopic(serverID: server.id, name: Self.randomTopic(), displayName: "", glyph: Topic.defaultGlyph, history: "none")
+        let name = topic.name
+        func remoteName() async throws -> String?? {
+            try await NtfyClient.account(base: base, credentials: credentials).subscriptions?.first { $0.topic == name }.map(\.displayName)
+        }
+        var pushed = false
+        for _ in 0..<30 where !pushed {
+            pushed = try await remoteName() != nil
+            if !pushed { try await Task.sleep(for: .milliseconds(300)) }
+        }
+        #expect(pushed)
+        library.updateTopic(topic, displayName: "Renamed here", glyph: "bell", minPriority: 3)
+        var renamed = false
+        for _ in 0..<30 where !renamed {
+            renamed = try await remoteName() == .some("Renamed here")
+            if !renamed { try await Task.sleep(for: .milliseconds(300)) }
+        }
+        #expect(renamed)
+        try await NtfyClient.removeSubscription(base: base, topic: name, credentials: credentials)
+    }
 }
