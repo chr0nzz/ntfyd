@@ -24,6 +24,9 @@ targets:
       - path: ntfyd
         excludes:
           - Info.plist
+    scheme:
+      testTargets:
+        - ntfydTests
     entitlements:
       path: ntfyd/ntfyd.entitlements
       properties:
@@ -47,3 +50,16 @@ targets:
         PRODUCT_NAME: ntfyd
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  ntfydTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: ntfydTests
+    dependencies:
+      - target: ntfyd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xyzlab.ntfyd.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/ntfyd.app/Contents/MacOS/ntfyd
+        BUNDLE_LOADER: $(TEST_HOST)
