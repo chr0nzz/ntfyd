@@ -9,6 +9,28 @@ struct ServersSettings: View {
     @State private var confirmRemove = false
 
     var body: some View {
+        ScrollView {
+            panes
+                .frame(height: 440)
+        }
+        .scrollDisabled(true)
+        .frame(height: 440)
+        .onAppear { selection = selection ?? servers.first?.id }
+        .sheet(isPresented: $adding) {
+            AddServerSheet { id in selection = id }
+                .environment(app)
+        }
+        .confirmationDialog("Remove \(servers.first { $0.id == selection }?.name ?? "server")?", isPresented: $confirmRemove) {
+            Button("Remove Server", role: .destructive) {
+                if let selection { app.library.removeServer(selection) }
+                selection = servers.first { $0.id != selection }?.id
+            }
+        } message: {
+            Text("Its topics and messages are removed from this Mac, and the sign in is deleted from the Keychain.")
+        }
+    }
+
+    private var panes: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(spacing: 0) {
                 List(selection: $selection) {
@@ -53,20 +75,6 @@ struct ServersSettings: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.top, 20)
-        }
-        .frame(height: 440)
-        .onAppear { selection = selection ?? servers.first?.id }
-        .sheet(isPresented: $adding) {
-            AddServerSheet { id in selection = id }
-                .environment(app)
-        }
-        .confirmationDialog("Remove \(servers.first { $0.id == selection }?.name ?? "server")?", isPresented: $confirmRemove) {
-            Button("Remove Server", role: .destructive) {
-                if let selection { app.library.removeServer(selection) }
-                selection = servers.first { $0.id != selection }?.id
-            }
-        } message: {
-            Text("Its topics and messages are removed from this Mac, and the sign in is deleted from the Keychain.")
         }
     }
 }
