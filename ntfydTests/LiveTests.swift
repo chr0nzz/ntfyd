@@ -155,4 +155,31 @@ struct LiveTests {
         #expect(first.lastPathComponent != second.lastPathComponent)
         #expect(try Data(contentsOf: second) == payload)
     }
+
+    @Test func ownMessagesArriveRead() async throws {
+        let base = Self.server!
+        let container = AppStore.makeContainer(inMemory: true)
+        let hub = ConnectionHub(container: container)
+        let library = Library(container: container, hub: hub)
+        let server: Server
+        if Self.user.isEmpty {
+            server = try library.addServer(name: "live", base: base, auth: .none, username: "", secret: nil)
+        } else {
+            let result = try await ServerProbe(base: base, auth: .basic, username: Self.user, password: Self.password, token: "", label: "ntfyd tests").run()
+            server = try library.addServer(name: "live", base: base, auth: result.auth, username: result.username, secret: result.secret)
+        }
+        defer { library.removeServer(server.id) }
+        let topic = try library.addTopic(serverID: server.id, name: Self.randomTopic(), displayName: "", glyph: Topic.defaultGlyph, history: "none")
+        let topicID = topic.id
+        let context = container.mainContext
+        func stored() throws -> [StoredMessage] {
+            try context.fetch(FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == topicID }))
+        }
+        #expect(try await waitFor { hub.state(for: server.id).isConnected })
+        try await library.publish(topicID: topicID, message: "from me")
+        #expect(try await waitFor { try stored().contains { $0.body == "from me" && $0.isRead } })
+        _ = try await NtfyClient.publish(base: base, topic: topic.name, message: "from elsewhere", credentials: Library.credentials(for: server))
+        #expect(try await waitFor { try stored().contains { $0.body == "from elsewhere" && !$0.isRead } })
+        hub.stopAll()
+    }
 }
