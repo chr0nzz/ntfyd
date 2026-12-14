@@ -16,7 +16,7 @@ struct SettingsView: View {
                 Pending(title: "Appearance")
             }
             Tab("Advanced", systemImage: "slider.horizontal.3") {
-                Pending(title: "Advanced")
+                AdvancedSettings()
             }
         }
         .frame(width: 560)
@@ -64,5 +64,20 @@ private struct Pending: View {
     var body: some View {
         ContentUnavailableView(title, systemImage: "hammer", description: Text("Not built yet."))
             .frame(height: 240)
+    }
+}
+
+private struct AdvancedSettings: View {
+    @AppStorage(Prefs.allowHttpActions) private var allowHttp = false
+
+    var body: some View {
+        Form {
+            Toggle(isOn: $allowHttp) {
+                Text("Run http actions")
+                Text("Lets publishers send requests from this Mac when you click their buttons.")
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

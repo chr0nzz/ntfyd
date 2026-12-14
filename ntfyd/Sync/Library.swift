@@ -66,9 +66,46 @@ struct Library {
         hub.restart(serverID)
     }
 
-    func markRead(_ message: StoredMessage) {
-        guard !message.isRead else { return }
+    func message(key: String) -> StoredMessage? {
+        var descriptor = FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.key == key && !$0.isHidden })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    func setRead(_ message: StoredMessage, _ read: Bool) {
+        guard message.isRead != read else { return }
+        message.isRead = read
+        try? context.save()
+    }
+
+    func toggleRead(_ message: StoredMessage) {
+        setRead(message, !message.isRead)
+    }
+
+    func toggleSaved(_ message: StoredMessage) {
+        message.isSaved.toggle()
+        try? context.save()
+    }
+
+    func delete(_ message: StoredMessage) {
+        message.isHidden = true
         message.isRead = true
+        message.isSaved = false
+        try? context.save()
+    }
+
+    func markAllRead(topicID: UUID) {
+        let descriptor = FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == topicID && !$0.isRead })
+        markAllRead((try? context.fetch(descriptor)) ?? [])
+    }
+
+    func clearTopic(_ topicID: UUID) {
+        let descriptor = FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == topicID && !$0.isHidden })
+        for message in (try? context.fetch(descriptor)) ?? [] {
+            message.isHidden = true
+            message.isRead = true
+            message.isSaved = false
+        }
         try? context.save()
     }
 

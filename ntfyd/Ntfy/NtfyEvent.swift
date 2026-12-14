@@ -112,6 +112,7 @@ struct NtfyAction: Codable, Sendable, Equatable {
     var method: String?
     var headers: [String: String]?
     var body: String?
+    var value: String?
     var clear: Bool?
 }
 
