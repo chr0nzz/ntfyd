@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import Shot from './Shot.vue'
 
-const appStore = 'https://apps.apple.com/app/id6846915855'
 const github = 'https://github.com/chr0nzz/ntfyd/releases/latest'
 </script>
 
@@ -13,8 +12,8 @@ const github = 'https://github.com/chr0nzz/ntfyd/releases/latest'
         <h1>ntfy, at home<br><span>on your Mac.</span></h1>
         <p class="lede">Alerts from your scripts, servers and homelab as native notifications, with a full inbox one click away in the menu bar. Works with ntfy.sh and your own server.</p>
         <div class="btns">
-          <a class="btn main" :href="appStore">Mac App Store</a>
-          <a class="btn" :href="github">Download from GitHub</a>
+          <a class="btn main" :href="github">Download from GitHub</a>
+          <span class="btn soon" aria-disabled="true">Mac App Store · coming soon</span>
         </div>
         <p class="fine">Free. macOS 26 or later. No account with us.</p>
       </div>

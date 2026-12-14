@@ -18,11 +18,12 @@ Alerts from your scripts, servers and homelab as native notifications, with a fu
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Docs site](https://img.shields.io/badge/docs-ntfyd.xyzlab.dev-45484f)](https://ntfyd.xyzlab.dev)
 
-[Mac App Store](https://apps.apple.com/app/id6846915855) &nbsp;·&nbsp;
 [Download](https://github.com/chr0nzz/ntfyd/releases/latest) &nbsp;·&nbsp;
 [Documentation](https://ntfyd.xyzlab.dev) &nbsp;·&nbsp;
 [Changelog](https://ntfyd.xyzlab.dev/reference/changelog) &nbsp;·&nbsp;
 [Privacy](https://ntfyd.xyzlab.dev/privacy)
+
+Mac App Store: coming soon
 
 </div>
 
@@ -50,7 +51,7 @@ Alerts from your scripts, servers and homelab as native notifications, with a fu
 
 | | Mac App Store | GitHub |
 |---|---|---|
-| Get it | [Mac App Store](https://apps.apple.com/app/id6846915855) | [Latest release](https://github.com/chr0nzz/ntfyd/releases/latest) |
+| Get it | Coming soon | [Latest release](https://github.com/chr0nzz/ntfyd/releases/latest) |
 | Updates | App Store | Built in, with Sparkle |
 
 Both are free and need macOS 26 or later.

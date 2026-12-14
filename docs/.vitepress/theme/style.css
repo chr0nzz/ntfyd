@@ -119,6 +119,8 @@ body {
 }
 .btn:hover { transform: translateY(-1px); text-decoration: none; }
 .btn.main { background: var(--ac); color: var(--ac-fg); }
+.btn.soon { color: var(--tx-2); cursor: default; }
+.btn.soon:hover { transform: none; }
 .more { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--tx-0); }
 .more::after { content: ' \2192'; }
 

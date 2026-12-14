@@ -7,7 +7,7 @@ description: Install ntfyd, add a server and get your first notification.
 
 ## 1. Install
 
-Get ntfyd from the [Mac App Store](https://apps.apple.com/app/id6846915855) or [GitHub](https://github.com/chr0nzz/ntfyd/releases/latest). It needs macOS 26 or later. See [Download](/download) for the difference.
+Get ntfyd from [GitHub](https://github.com/chr0nzz/ntfyd/releases/latest). It needs macOS 26 or later. The Mac App Store version is coming soon. See [Download](/download) for the difference.
 
 ## 2. Add a server
 
