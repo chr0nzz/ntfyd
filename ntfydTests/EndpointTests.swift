@@ -75,7 +75,7 @@ struct EndpointTests {
         #expect(Endpoint.isLocalHost(host))
     }
 
-    @Test(arguments: ["ntfy.sh", "8.8.8.8", "172.32.0.1", "100.64.0.16", "100.128.0.1", "ntfy.example.com", "[2001:db8::1]", "192.169.1.1"])
+    @Test(arguments: ["ntfy.sh", "8.8.8.8", "172.32.0.1", "100.72.10.20", "100.128.0.1", "ntfy.example.com", "[2001:db8::1]", "192.169.1.1"])
     func publicHosts(host: String) {
         #expect(!Endpoint.isLocalHost(host))
     }
