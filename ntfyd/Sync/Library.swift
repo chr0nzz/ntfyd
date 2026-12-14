@@ -115,4 +115,16 @@ struct Library {
         }
         try? context.save()
     }
+
+    func publish(topicID: UUID, message: String, title: String? = nil) async throws {
+        var topicQuery = FetchDescriptor<Topic>(predicate: #Predicate { $0.id == topicID })
+        topicQuery.fetchLimit = 1
+        guard let topic = try? context.fetch(topicQuery).first else { throw ClientError.invalidURL }
+        let serverID = topic.serverID
+        var serverQuery = FetchDescriptor<Server>(predicate: #Predicate { $0.id == serverID })
+        serverQuery.fetchLimit = 1
+        guard let server = try? context.fetch(serverQuery).first, let base = Endpoint.normalize(server.baseURL) else { throw ClientError.invalidURL }
+        hub.expectOwn(topicID: topic.id, message: message, title: title ?? "")
+        _ = try await NtfyClient.publish(base: base, topic: topic.name, message: message, title: title, credentials: Self.credentials(for: server))
+    }
 }

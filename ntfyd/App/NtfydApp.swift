@@ -12,7 +12,9 @@ struct NtfydApp: App {
                 .environment(app)
                 .modelContainer(app.container)
         } label: {
-            Image("MenuBarIcon")
+            MenuBarLabel()
+                .environment(app)
+                .modelContainer(app.container)
         }
         .menuBarExtraStyle(.window)
 

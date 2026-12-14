@@ -25,6 +25,7 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @AppStorage(DockPolicy.key) private var showInDock = false
+    @AppStorage(Prefs.menuBarCount) private var menuBarCount = true
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
 
@@ -52,6 +53,7 @@ private struct GeneralSettings: View {
             .onChange(of: showInDock) { _, _ in
                 DockPolicy.apply()
             }
+            Toggle("Show unread count in menu bar", isOn: $menuBarCount)
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)

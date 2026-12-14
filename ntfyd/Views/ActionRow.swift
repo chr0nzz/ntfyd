@@ -119,4 +119,5 @@ struct ActionRow: View {
 
 enum Prefs {
     static let allowHttpActions = "allowHttpActions"
+    static let menuBarCount = "menuBarCount"
 }

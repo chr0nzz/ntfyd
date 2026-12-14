@@ -7,6 +7,20 @@ struct MainWindow: View {
     @State private var selection: SidebarItem? = .inbox(.all)
     @State private var message: String?
     @State private var query = ""
+    @State private var pendingMessage: String?
+
+    private func applyRoute() {
+        guard let route = app.route else { return }
+        app.route = nil
+        query = ""
+        pendingMessage = route.message
+        selection = route.item
+        message = route.message
+        Task { @MainActor in
+            message = route.message
+            pendingMessage = nil
+        }
+    }
 
     var body: some View {
         @Bindable var app = app
@@ -46,6 +60,10 @@ struct MainWindow: View {
                 }
             }
         }
-        .onChange(of: selection) { message = nil }
+        .onChange(of: selection) {
+            if pendingMessage == nil { message = nil }
+        }
+        .onAppear(perform: applyRoute)
+        .onChange(of: app.route) { applyRoute() }
     }
 }

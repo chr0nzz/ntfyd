@@ -35,6 +35,27 @@ final class ConnectionHub {
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var online = true
     @ObservationIgnored private var asleep = false
+    @ObservationIgnored private var ownPending: [OwnMessage] = []
+
+    struct OwnMessage {
+        var topicID: UUID
+        var message: String
+        var title: String
+        var at: Date
+    }
+
+    func expectOwn(topicID: UUID, message: String, title: String, now: Date = .now) {
+        ownPending.append(OwnMessage(topicID: topicID, message: message, title: title, at: now))
+    }
+
+    func consumeOwn(_ event: NtfyEvent, topicID: UUID, now: Date = .now) -> Bool {
+        ownPending.removeAll { now.timeIntervalSince($0.at) > 60 }
+        guard let index = ownPending.firstIndex(where: {
+            $0.topicID == topicID && $0.message == (event.message ?? "") && $0.title == (event.title ?? "")
+        }) else { return false }
+        ownPending.remove(at: index)
+        return true
+    }
 
     static let keepDefault = 500
 
@@ -153,7 +174,8 @@ final class ConnectionHub {
                     guard let topicID = names[event.topic], let topic = topic(topicID) else { continue }
                     let outcome = Ingest.apply(event, to: topic, in: context)
                     guard outcome != .ignored else { continue }
-                    let live = event.time >= (liveFrom[topicID] ?? connectAt)
+                    let own = event.event == .message && consumeOwn(event, topicID: topicID)
+                    let live = event.time >= (liveFrom[topicID] ?? connectAt) && !own
                     finish(outcome: outcome, event: event, topic: topic, live: live)
                 }
             } catch is CancellationError {
