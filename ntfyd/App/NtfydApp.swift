@@ -1,12 +1,16 @@
+import SwiftData
 import SwiftUI
 
 @main
 struct NtfydApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var app = AppModel()
 
     var body: some Scene {
         MenuBarExtra {
             MenuBarContent()
+                .environment(app)
+                .modelContainer(app.container)
         } label: {
             Image("MenuBarIcon")
         }
@@ -14,12 +18,16 @@ struct NtfydApp: App {
 
         Window("ntfyd", id: WindowID.main) {
             MainWindow()
+                .environment(app)
+                .modelContainer(app.container)
         }
         .defaultSize(width: 1180, height: 720)
         .windowToolbarStyle(.unified)
 
         Settings {
             SettingsView()
+                .environment(app)
+                .modelContainer(app.container)
         }
     }
 }

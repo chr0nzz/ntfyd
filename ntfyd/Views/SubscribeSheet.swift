@@ -1,0 +1,116 @@
+import SwiftData
+import SwiftUI
+
+struct SubscribeSheet: View {
+    var preferred: UUID?
+    var onSubscribed: (UUID) -> Void
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: [SortDescriptor(\Server.order), SortDescriptor(\Server.createdAt)]) private var servers: [Server]
+    @State private var serverID: UUID?
+    @State private var name = ""
+    @State private var displayName = ""
+    @State private var glyph = Topic.defaultGlyph
+    @State private var history = "all"
+    @State private var error: String?
+
+    static let glyphs = [
+        "number", "bell", "video", "house", "exclamationmark.triangle", "paperplane",
+        "externaldrive", "waveform.path.ecg", "server.rack", "shippingbox", "gearshape", "envelope",
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Subscribe to Topic").font(.headline)
+                Text("Topics are public on servers without access control. Pick a name that is hard to guess.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding([.horizontal, .top], 20)
+            Form {
+                Picker("Server", selection: $serverID) {
+                    ForEach(servers) { server in
+                        Text(server.name).tag(Optional(server.id))
+                    }
+                }
+                HStack {
+                    TextField("Topic", text: $name, prompt: Text("alerts"))
+                    Button("Random Name", systemImage: "dice", action: randomize)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Random name")
+                }
+                TextField("Display name", text: $displayName, prompt: Text("Optional"))
+                LabeledContent("Icon") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 4), count: 6), spacing: 4) {
+                        ForEach(Self.glyphs, id: \.self) { symbol in
+                            Button {
+                                glyph = symbol
+                            } label: {
+                                Image(systemName: symbol)
+                                    .frame(width: 30, height: 30)
+                                    .foregroundStyle(glyph == symbol ? AnyShapeStyle(.background) : AnyShapeStyle(.secondary))
+                                    .background(glyph == symbol ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 8))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(symbol)
+                        }
+                    }
+                }
+                Picker("History", selection: $history) {
+                    Text("All").tag("all")
+                    Text("Last 12 hours").tag("12h")
+                    Text("Last 3 days").tag("3d")
+                    Text("None").tag("none")
+                }
+                if let error {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Subscribe", action: subscribe)
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(serverID == nil || name.isEmpty)
+            }
+            .padding(20)
+        }
+        .frame(width: 460)
+        .onAppear {
+            serverID = preferred ?? servers.first?.id
+        }
+    }
+
+    private func randomize() {
+        let alphabet = Array("abcdefghijkmnpqrstuvwxyz23456789")
+        let suffix = String((0..<10).map { _ in alphabet.randomElement()! })
+        let stem = name.split(separator: "-").first.map(String.init) ?? ""
+        name = stem.isEmpty ? "ntfyd-\(suffix)" : "\(stem)-\(suffix)"
+    }
+
+    private func subscribe() {
+        let topic = name.trimmingCharacters(in: .whitespaces)
+        guard let serverID else { return }
+        guard Endpoint.isValidTopic(topic) else {
+            error = "Use up to 64 letters, numbers, dashes or underscores."
+            return
+        }
+        guard !app.library.hasTopic(topic, serverID: serverID) else {
+            error = "You are already subscribed to this topic."
+            return
+        }
+        do {
+            let created = try app.library.addTopic(serverID: serverID, name: topic, displayName: displayName.trimmingCharacters(in: .whitespaces), glyph: glyph, history: history)
+            dismiss()
+            onSubscribed(created.id)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}

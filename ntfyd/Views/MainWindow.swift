@@ -1,60 +1,48 @@
+import SwiftData
 import SwiftUI
 
 struct MainWindow: View {
-    @State private var selection: Inbox? = .all
+    @Environment(AppModel.self) private var app
+    @Query private var servers: [Server]
+    @State private var selection: SidebarItem? = .inbox(.all)
+    @State private var message: String?
 
     var body: some View {
+        @Bindable var app = app
         NavigationSplitView {
-            List(selection: $selection) {
-                Section {
-                    ForEach(Inbox.allCases) { inbox in
-                        Label(inbox.title, systemImage: inbox.symbol)
-                            .tag(inbox)
-                    }
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
-            .safeAreaInset(edge: .bottom) {
-                Button("Subscribe to Topic", systemImage: "plus") {}
-                    .buttonStyle(.borderless)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .disabled(true)
-            }
+            Sidebar(selection: $selection)
         } content: {
-            Text("No messages")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationTitle(selection?.title ?? "ntfyd")
-                .navigationSplitViewColumnWidth(min: 300, ideal: 380)
+            MessageList(scope: selection ?? .inbox(.all), selection: $message)
+                .id(selection)
         } detail: {
-            EmptyServers()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if servers.isEmpty {
+                EmptyServers(onUseNtfySh: app.useNtfySh, onAddServer: { app.sheet = .addServer })
+            } else {
+                MessageDetail(key: message)
+            }
         }
         .frame(minWidth: 900, minHeight: 520)
-    }
-}
-
-enum Inbox: String, CaseIterable, Identifiable, Hashable {
-    case all, unread, high, saved
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .all: "All Messages"
-        case .unread: "Unread"
-        case .high: "High Priority"
-        case .saved: "Saved"
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu("Add", systemImage: "plus") {
+                    Button("Subscribe to Topic…") { app.sheet = .subscribe(serverID: nil) }
+                        .disabled(servers.isEmpty)
+                    Button("Add Server…") { app.sheet = .addServer }
+                }
+            }
         }
-    }
-
-    var symbol: String {
-        switch self {
-        case .all: "tray"
-        case .unread: "smallcircle.filled.circle"
-        case .high: "bolt"
-        case .saved: "star"
+        .sheet(item: $app.sheet) { sheet in
+            switch sheet {
+            case .addServer:
+                AddServerSheet { id in
+                    app.sheet = .subscribe(serverID: id)
+                }
+            case let .subscribe(serverID):
+                SubscribeSheet(preferred: serverID) { topicID in
+                    selection = .topic(topicID)
+                }
+            }
         }
+        .onChange(of: selection) { message = nil }
     }
 }

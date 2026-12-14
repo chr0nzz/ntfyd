@@ -2,6 +2,8 @@ import SwiftUI
 
 struct EmptyServers: View {
     var compact = false
+    var onUseNtfySh: () -> Void
+    var onAddServer: () -> Void
 
     var body: some View {
         VStack(spacing: compact ? 8 : 12) {
@@ -15,14 +17,13 @@ struct EmptyServers: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 300)
             HStack(spacing: 8) {
-                Button("Use ntfy.sh") {}
+                Button("Use ntfy.sh", action: onUseNtfySh)
                     .buttonStyle(.glass)
-                Button("Add Server", systemImage: "plus") {}
+                Button("Add Server", systemImage: "plus", action: onAddServer)
                     .buttonStyle(.glassProminent)
             }
             .controlSize(compact ? .regular : .large)
             .padding(.top, 6)
-            .disabled(true)
         }
         .padding(compact ? 20 : 40)
     }
