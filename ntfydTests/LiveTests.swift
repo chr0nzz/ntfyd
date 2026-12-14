@@ -39,6 +39,9 @@ struct LiveTests {
         #expect(result.auth == .token)
         #expect(result.secret?.hasPrefix("tk_") == true)
         #expect(result.account == Self.user)
+        let account = try await NtfyClient.account(base: Self.server!, credentials: .token(result.secret ?? ""))
+        let issued = try #require(account.tokens?.first { $0.token == result.secret })
+        #expect((issued.expires ?? 0) > Int(Date().timeIntervalSince1970) + 9 * 365 * 86400)
     }
 
     @Test(.enabled(if: !LiveEnv.user.isEmpty)) func probeRejectsWrongPassword() async throws {

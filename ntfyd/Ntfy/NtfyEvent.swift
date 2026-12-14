@@ -169,12 +169,19 @@ struct NtfyAccount: Decodable, Sendable, Equatable {
 
     var username: String
     var role: String?
+    struct Token: Decodable, Sendable, Equatable {
+        var token: String
+        var label: String?
+        var expires: Int?
+    }
+
     var syncTopic: String?
     var subscriptions: [Subscription]?
     var reservations: [Reservation]?
+    var tokens: [Token]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case username, role, subscriptions, reservations
+        case username, role, subscriptions, reservations, tokens
         case syncTopic = "sync_topic"
     }
 }

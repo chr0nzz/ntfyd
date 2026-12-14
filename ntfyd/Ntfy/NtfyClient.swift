@@ -131,9 +131,13 @@ enum NtfyClient {
     }
 
     static func issueToken(base: URL, username: String, password: String, label: String) async throws -> String {
-        let body = try JSONSerialization.data(withJSONObject: ["label": label, "expires": 0])
+        let body = try JSONSerialization.data(withJSONObject: ["label": label, "expires": tokenExpiry()])
         let request = request(Endpoint.api(base: base, "v1/account/token"), method: "POST", credentials: .basic(username: username, password: password), body: body)
         return try decode(NtfyToken.self, from: await send(request)).token
+    }
+
+    static func tokenExpiry(now: Date = .now) -> Int {
+        Int(now.timeIntervalSince1970) + 10 * 365 * 86400
     }
 
     static func addSubscription(base: URL, topic: String, displayName: String?, credentials: Credentials) async throws {
