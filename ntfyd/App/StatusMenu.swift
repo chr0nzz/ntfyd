@@ -19,11 +19,12 @@ final class StatusMenu: NSObject {
     private func show(in window: NSWindow) -> Bool {
         guard let view = window.contentView else { return false }
         let menu = NSMenu()
-        menu.addItem(item("Open ntfyd", #selector(openMain)))
-        let markAll = item("Mark All Read", #selector(markAllRead))
+        menu.addItem(item("Open ntfyd", #selector(openMain), symbol: "macwindow"))
+        let markAll = item("Mark All Read", #selector(markAllRead), symbol: "checkmark.circle")
         markAll.isEnabled = (app?.library.unreadCount() ?? 0) > 0
         menu.addItem(markAll)
         let mute = NSMenuItem(title: app?.isMuted == true ? "Muted" : "Mute", action: nil, keyEquivalent: "")
+        mute.image = NSImage(systemSymbolName: app?.isMuted == true ? "bell.slash" : "bell", accessibilityDescription: nil)
         let submenu = NSMenu()
         if app?.isMuted == true {
             submenu.addItem(item("Unmute", #selector(unmute)))
@@ -37,8 +38,8 @@ final class StatusMenu: NSObject {
         mute.submenu = submenu
         menu.addItem(mute)
         menu.addItem(.separator())
-        menu.addItem(item("Settings…", #selector(openSettings)))
-        menu.addItem(item("Quit ntfyd", #selector(quit)))
+        menu.addItem(item("Settings…", #selector(openSettings), symbol: "gearshape"))
+        menu.addItem(item("Quit ntfyd", #selector(quit), symbol: "power"))
         for entry in menu.items where entry.action != nil {
             entry.target = self
         }
@@ -49,8 +50,12 @@ final class StatusMenu: NSObject {
         return true
     }
 
-    private func item(_ title: String, _ action: Selector) -> NSMenuItem {
-        NSMenuItem(title: title, action: action, keyEquivalent: "")
+    private func item(_ title: String, _ action: Selector, symbol: String? = nil) -> NSMenuItem {
+        let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        if let symbol {
+            entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        }
+        return entry
     }
 
     @objc private func openMain() {
