@@ -1,0 +1,77 @@
+name: Bug report
+description: Something is not working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [existing issues](https://github.com/chr0nzz/ntfyd/issues) first. Security problems go to the [Security tab](https://github.com/chr0nzz/ntfyd/security/advisories/new), not here.
+
+  - type: dropdown
+    id: build
+    attributes:
+      label: Where did you get ntfyd?
+      options:
+        - Mac App Store
+        - GitHub
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: ntfyd version
+      description: ntfyd, About ntfyd
+      placeholder: 1.0.0 (2)
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 27.2
+    validations:
+      required: true
+
+  - type: input
+    id: server
+    attributes:
+      label: Server
+      description: ntfy.sh, or your own server and its ntfy version
+      placeholder: ntfy.sh, or ntfy 2.38.4 behind Caddy
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If a message triggers it, include the curl command that sends it.
+      placeholder: |
+        1. Subscribe to ...
+        2. Send curl -H "Priority: 5" -d "..." ntfy.sh/...
+        3. See ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Screenshots, login type (none, password, token), account sync on or off. Leave out tokens, passwords and private topic names.
