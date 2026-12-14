@@ -129,9 +129,23 @@ struct NtfyServerError: Decodable, Sendable {
     var http: Int?
     var error: String?
 
+    static let known: [Int: String] = [
+        40014: "This server doesn't accept attachments. Attach a link instead, or ask the server admin to turn attachments on.",
+        40015: "The attachment would expire before the scheduled delivery. Pick an earlier time.",
+        40018: "One of the action buttons is not valid.",
+        41301: "The message is too large for this server.",
+        41302: "The attachment is too large for this server.",
+        42908: "You have used up this server's attachment allowance for today.",
+    ]
+
     static func message(from data: Data) -> String {
-        if let parsed = try? JSONDecoder().decode(NtfyServerError.self, from: data), let error = parsed.error, !error.isEmpty {
-            return error
+        if let parsed = try? JSONDecoder().decode(NtfyServerError.self, from: data) {
+            if let code = parsed.code, let known = known[code] { return known }
+            if let error = parsed.error, !error.isEmpty {
+                var text = error
+                if text.hasPrefix("invalid request: ") { text.removeFirst("invalid request: ".count) }
+                return text.prefix(1).uppercased() + text.dropFirst()
+            }
         }
         return String(decoding: data.prefix(300), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }

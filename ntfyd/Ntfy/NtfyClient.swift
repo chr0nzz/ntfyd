@@ -35,7 +35,9 @@ enum ClientError: LocalizedError, Equatable {
     }
 
     static func describe(code: Int, message: String) -> String {
-        let hint = message.isEmpty ? "" : ": \(message)"
+        let redundant = ["unauthorized", "forbidden"].contains(message.lowercased())
+        let hint = message.isEmpty || redundant ? "" : ": \(message)"
+        if code == 400 || code == 413, !message.isEmpty { return message }
         switch code {
         case 401: return "Unauthorized\(hint)"
         case 403: return "Forbidden\(hint)"

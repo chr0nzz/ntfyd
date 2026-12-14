@@ -58,9 +58,19 @@ struct DecodingTests {
         #expect(NtfyEvent.clampPriority(4) == 4)
     }
 
+    @Test func knownServerErrors() {
+        let attachments = Data(#"{"code":40014,"http":400,"error":"invalid request: attachments not allowed"}"#.utf8)
+        #expect(NtfyServerError.message(from: attachments).hasPrefix("This server doesn't accept attachments"))
+        let other = Data(#"{"code":40099,"http":400,"error":"invalid request: something odd"}"#.utf8)
+        #expect(NtfyServerError.message(from: other) == "Something odd")
+        #expect(ClientError.http(400, "Something odd").localizedDescription == "Something odd")
+        #expect(ClientError.http(400, "").localizedDescription == "HTTP 400")
+    }
+
     @Test func serverErrorMessage() {
         let data = Data(#"{"code":40101,"http":401,"error":"unauthorized"}"#.utf8)
-        #expect(NtfyServerError.message(from: data) == "unauthorized")
+        #expect(NtfyServerError.message(from: data) == "Unauthorized")
+        #expect(ClientError.http(401, "Unauthorized").localizedDescription == "Unauthorized")
         #expect(NtfyServerError.message(from: Data("plain".utf8)) == "plain")
     }
 }

@@ -122,13 +122,16 @@ struct ComposeSheet: View {
                 } header: {
                     Text("Action Buttons")
                 }
-                if let error {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                }
             }
             .formStyle(.grouped)
             .disabled(sending)
+            if let error {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+            }
             HStack {
                 Button(copied ? "Copied" : "Copy as curl", systemImage: copied ? "checkmark" : "terminal", action: copyCurl)
                     .buttonStyle(.borderless)
