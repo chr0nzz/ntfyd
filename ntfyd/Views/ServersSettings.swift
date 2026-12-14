@@ -167,6 +167,8 @@ private struct ServerDetail: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .scrollEdgeEffectHidden(true, for: .top)
         .onAppear { name = server.name }
         .onDisappear { app.library.rename(server, name) }
         .sheet(isPresented: $signingIn) {
