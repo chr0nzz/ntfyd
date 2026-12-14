@@ -105,7 +105,7 @@ private struct AppearanceSettings: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: theme) { _, value in Theme.apply(value) }
-            LabeledContent("Accent", value: "Follows System Settings")
+            LabeledContent("Accent", value: "System, Graphite for Multicolor")
             Picker("Message preview", selection: $previewLines) {
                 Text("1 line").tag(1)
                 Text("2 lines").tag(2)

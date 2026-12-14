@@ -9,6 +9,7 @@ struct NtfydApp: App {
     var body: some Scene {
         MenuBarExtra {
             MenuBarContent()
+                .systemAccent()
                 .environment(app)
                 .modelContainer(app.container)
         } label: {
@@ -20,6 +21,7 @@ struct NtfydApp: App {
 
         Window("ntfyd", id: WindowID.main) {
             MainWindow()
+                .systemAccent()
                 .environment(app)
                 .modelContainer(app.container)
         }
@@ -31,6 +33,7 @@ struct NtfydApp: App {
 
         Settings {
             SettingsView()
+                .systemAccent()
                 .environment(app)
                 .modelContainer(app.container)
         }
