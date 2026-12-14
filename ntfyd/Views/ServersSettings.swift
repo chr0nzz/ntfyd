@@ -52,6 +52,7 @@ struct ServersSettings: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.top, 20)
         }
         .frame(height: 440)
         .onAppear { selection = selection ?? servers.first?.id }
@@ -167,8 +168,7 @@ private struct ServerDetail: View {
             }
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .scrollEdgeEffectHidden(true, for: .top)
+        .contentMargins(.top, 0, for: .scrollContent)
         .onAppear { name = server.name }
         .onDisappear { app.library.rename(server, name) }
         .sheet(isPresented: $signingIn) {
