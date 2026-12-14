@@ -148,8 +148,8 @@ final class ConnectionHub {
                 states[id] = .idle
                 return
             }
-            guard let base = Endpoint.normalize(server.baseURL) else {
-                states[id] = .failed(ClientError.invalidURL.localizedDescription)
+            guard let base = try? Endpoint.server(server.baseURL) else {
+                states[id] = .failed((Endpoint.normalize(server.baseURL) == nil ? ClientError.invalidURL : ClientError.insecure).localizedDescription)
                 return
             }
             let credentials = Library.credentials(for: server)

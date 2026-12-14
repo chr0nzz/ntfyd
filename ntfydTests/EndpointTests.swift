@@ -69,4 +69,22 @@ struct EndpointTests {
         #expect(!ClientError.http(500, "").isAuthFailure)
         #expect(ClientError.http(404, "").localizedDescription == "Not found. Check the server address.")
     }
+
+    @Test(arguments: ["10.0.0.5", "172.20.1.1", "192.168.1.10", "127.0.0.1", "169.254.3.3", "nas", "nas.local", "ntfy.home.arpa", "localhost", "[::1]", "[fd12:3456::1]", "[fe80::1]"])
+    func localHosts(host: String) {
+        #expect(Endpoint.isLocalHost(host))
+    }
+
+    @Test(arguments: ["ntfy.sh", "8.8.8.8", "172.32.0.1", "100.64.0.16", "100.128.0.1", "ntfy.example.com", "[2001:db8::1]", "192.169.1.1"])
+    func publicHosts(host: String) {
+        #expect(!Endpoint.isLocalHost(host))
+    }
+
+    @Test func plainHttpOnlyForLocal() throws {
+        #expect(try Endpoint.server("http://192.168.1.10:8080").absoluteString == "http://192.168.1.10:8080")
+        #expect(try Endpoint.server("ntfy.sh").absoluteString == "https://ntfy.sh")
+        #expect(try Endpoint.server("https://ntfy.example.com").host() == "ntfy.example.com")
+        #expect(throws: ClientError.insecure) { try Endpoint.server("http://ntfy.example.com") }
+        #expect(throws: ClientError.invalidURL) { try Endpoint.server("ftp://x") }
+    }
 }

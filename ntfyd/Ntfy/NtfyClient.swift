@@ -2,6 +2,7 @@ import Foundation
 
 enum ClientError: LocalizedError, Equatable {
     case invalidURL
+    case insecure
     case http(Int, String)
     case unreachable(String)
     case closed
@@ -11,6 +12,8 @@ enum ClientError: LocalizedError, Equatable {
         switch self {
         case .invalidURL:
             "Enter a valid http or https address."
+        case .insecure:
+            "Use https for servers on the internet. Plain http only works for local addresses."
         case let .http(code, message):
             ClientError.describe(code: code, message: message)
         case let .unreachable(reason):

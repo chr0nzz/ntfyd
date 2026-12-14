@@ -80,8 +80,11 @@ struct AddServerSheet: View {
     }
 
     private func add() {
-        guard let base = Endpoint.normalize(address) else {
-            error = ClientError.invalidURL.localizedDescription
+        let base: URL
+        do {
+            base = try Endpoint.server(address)
+        } catch {
+            self.error = error.localizedDescription
             return
         }
         error = nil

@@ -19,6 +19,39 @@ enum Endpoint {
         return components.url
     }
 
+    static func server(_ input: String) throws -> URL {
+        guard let url = normalize(input) else { throw ClientError.invalidURL }
+        try requireSecure(url)
+        return url
+    }
+
+    static func requireSecure(_ url: URL) throws {
+        guard url.scheme?.lowercased() == "http" else { return }
+        guard let host = url.host(), isLocalHost(host) else { throw ClientError.insecure }
+    }
+
+    static func isLocalHost(_ raw: String) -> Bool {
+        let host = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if host == "localhost" || host.hasSuffix(".local") || host.hasSuffix(".home.arpa") { return true }
+        if host.contains(":") { return isLocalIPv6(host) }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        let octets = parts.compactMap { UInt8($0) }
+        if parts.count == 4 && octets.count == 4 {
+            switch (octets[0], octets[1]) {
+            case (10, _), (127, _), (192, 168), (169, 254): return true
+            case (172, 16...31): return true
+            default: return false
+            }
+        }
+        return !host.isEmpty && !host.contains(".")
+    }
+
+    private static func isLocalIPv6(_ host: String) -> Bool {
+        if host == "::1" { return true }
+        guard let first = host.split(separator: ":", omittingEmptySubsequences: false).first, let value = UInt16(first, radix: 16) else { return false }
+        return (value & 0xfe00) == 0xfc00 || (value & 0xffc0) == 0xfe80
+    }
+
     static func isValidTopic(_ topic: String) -> Bool {
         topic.wholeMatch(of: /[-_A-Za-z0-9]{1,64}/) != nil
     }
