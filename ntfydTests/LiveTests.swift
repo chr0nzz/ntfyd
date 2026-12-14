@@ -182,4 +182,100 @@ struct LiveTests {
         #expect(try await waitFor { try stored().contains { $0.body == "from elsewhere" && !$0.isRead } })
         hub.stopAll()
     }
+
+    private func makeLibrary() async throws -> (Library, ConnectionHub, Server) {
+        let base = Self.server!
+        let container = AppStore.makeContainer(inMemory: true)
+        let hub = ConnectionHub(container: container)
+        let library = Library(container: container, hub: hub)
+        let server: Server
+        if Self.user.isEmpty {
+            server = try library.addServer(name: "live", base: base, auth: .none, username: "", secret: nil)
+        } else {
+            let result = try await ServerProbe(base: base, auth: .basic, username: Self.user, password: Self.password, token: "", label: "ntfyd tests").run()
+            server = try library.addServer(name: "live", base: base, auth: result.auth, username: result.username, secret: result.secret)
+        }
+        return (library, hub, server)
+    }
+
+    private func pollUntil(_ base: URL, _ topic: String, _ credentials: Credentials, scheduled: Bool = false, _ match: (NtfyEvent) -> Bool) async throws -> NtfyEvent? {
+        for _ in 0..<20 {
+            var url = Endpoint.subscribe(base: base, topics: [topic], since: "all", poll: true)
+            if scheduled { url.append(queryItems: [URLQueryItem(name: "scheduled", value: "1")]) }
+            let data = try await NtfyClient.send(NtfyClient.request(url, credentials: credentials))
+            let events = data.split(separator: UInt8(ascii: "\n")).compactMap { try? JSONDecoder().decode(NtfyEvent.self, from: Data($0)) }
+            if let found = events.first(where: match) { return found }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        return nil
+    }
+
+    @Test func composeJsonWithEverything() async throws {
+        let (library, hub, server) = try await makeLibrary()
+        defer { library.removeServer(server.id); hub.stopAll() }
+        let topic = try library.addTopic(serverID: server.id, name: Self.randomTopic(), displayName: "", glyph: Topic.defaultGlyph, history: "none")
+        hub.stopAll()
+        var draft = PublishDraft(topic: "")
+        draft.title = "Café ☕ reboot"
+        draft.message = "At **11 PM**"
+        draft.markdown = true
+        draft.priority = 5
+        draft.tags = "warning,router"
+        draft.click = "https://status.example.com"
+        draft.attachURL = "https://ntfy.sh/static/img/ntfy.png"
+        draft.actions = [DraftAction(kind: .view, label: "Status", url: "https://status.example.com"), DraftAction(kind: .copy, label: "Copy", value: "42")]
+        let sent = try await library.publish(draft, topicID: topic.id)
+        let credentials = Library.credentials(for: server)
+        let event = try #require(try await pollUntil(Self.server!, topic.name, credentials) { $0.id == sent.id })
+        #expect(event.title == "Café ☕ reboot")
+        #expect(event.priority == 5)
+        #expect(event.tags == ["warning", "router"])
+        #expect(event.click == "https://status.example.com")
+        #expect(event.contentType == "text/markdown")
+        #expect(event.attachment?.url == "https://ntfy.sh/static/img/ntfy.png")
+        #expect(event.actions?.map(\.label) == ["Status", "Copy"])
+        #expect(event.actions?.last?.value == "42")
+    }
+
+    @Test func composeScheduled() async throws {
+        let (library, hub, server) = try await makeLibrary()
+        defer { library.removeServer(server.id); hub.stopAll() }
+        let topic = try library.addTopic(serverID: server.id, name: Self.randomTopic(), displayName: "", glyph: Topic.defaultGlyph, history: "none")
+        hub.stopAll()
+        var draft = PublishDraft(topic: "")
+        draft.message = "later"
+        draft.delivery = .after("1h")
+        let sent = try await library.publish(draft, topicID: topic.id)
+        let credentials = Library.credentials(for: server)
+        #expect(sent.time > Int(Date().timeIntervalSince1970) + 3000)
+        #expect(try await pollUntil(Self.server!, topic.name, credentials, scheduled: true) { $0.id == sent.id } != nil)
+    }
+
+    @Test func composeFileUploadArrivesReadAsOwn() async throws {
+        let (library, hub, server) = try await makeLibrary()
+        defer { library.removeServer(server.id); hub.stopAll() }
+        let topic = try library.addTopic(serverID: server.id, name: Self.randomTopic(), displayName: "", glyph: Topic.defaultGlyph, history: "none")
+        let topicID = topic.id
+        #expect(try await waitFor { hub.state(for: server.id).isConnected })
+        let dir = FileManager.default.temporaryDirectory.appending(path: "ntfyd-up-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "notes ü.txt")
+        let payload = Data("hello attachment".utf8)
+        try payload.write(to: file)
+        var draft = PublishDraft(topic: "")
+        draft.file = file
+        draft.title = "Ünïcode title"
+        draft.message = "line one\nline two"
+        let sent = try await library.publish(draft, topicID: topicID)
+        #expect(sent.title == "Ünïcode title")
+        #expect(sent.message == "line one\nline two")
+        #expect(sent.attachment?.name == "notes ü.txt")
+        let url = try #require(SafeURL.web(sent.attachment?.url))
+        #expect(try await AttachmentLoader.data(url) == payload)
+        let context = library.container.mainContext
+        #expect(try await waitFor {
+            try context.fetch(FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == topicID })).contains { $0.messageID == sent.id && $0.isRead }
+        })
+    }
 }
