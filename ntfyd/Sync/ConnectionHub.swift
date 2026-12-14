@@ -187,6 +187,7 @@ final class ConnectionHub {
                     if event.event == .open {
                         states[id] = .connected(since: .now)
                         attempt = 0
+                        if server.auth != .none { onAccountEvent?(id) }
                         continue
                     }
                     if !syncTopic.isEmpty && event.topic == syncTopic {
