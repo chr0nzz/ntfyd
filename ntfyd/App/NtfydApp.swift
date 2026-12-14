@@ -29,6 +29,9 @@ struct NtfydApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             MessageCommands(app: app)
+            #if DIRECT
+            UpdateCommands()
+            #endif
         }
 
         Settings {

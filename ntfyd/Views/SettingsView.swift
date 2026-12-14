@@ -67,6 +67,9 @@ private struct GeneralSettings: View {
                     Text("Works from any app.")
                 }
                 .onChange(of: hotKey) { _, _ in app.updateHotKey() }
+                #if DIRECT
+                AutomaticUpdatesToggle()
+                #endif
             }
             Section {
                 Picker("Keep messages", selection: $keepMessages) {

@@ -119,6 +119,9 @@ final class AppModel {
             hub.observeSystem()
             hub.startAll()
             statusMenu = StatusMenu(app: self)
+            #if DIRECT
+            _ = Updates.controller
+            #endif
             updateHotKey()
             Theme.apply(UserDefaults.standard.string(forKey: Prefs.theme))
             hub.onAccountEvent = { [weak self] id in
