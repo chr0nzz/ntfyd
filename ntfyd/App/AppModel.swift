@@ -97,6 +97,9 @@ final class AppModel {
     init() {
         let testing = AppModel.isTesting
         container = AppStore.makeContainer(inMemory: testing)
+        #if DEBUG
+        DemoSeed.apply(to: container.mainContext)
+        #endif
         Ingest.backfillLastMessage(in: container.mainContext)
         hub = ConnectionHub(container: container)
         notifier = Notifier()
