@@ -1,0 +1,246 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  XCODEGEN_VERSION: 2.49.1
+  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+  SPARKLE_VERSION: 2.11.0
+  SPARKLE_SHA256: 34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e
+  CREATE_DMG_COMMIT: a2b71d0fda6d0df2a86dc7f67082d4d73e84c59f
+  TEAM_ID: 8QCK35QCDX
+  BUNDLE_ID: dev.xyzlab.ntfyd
+
+jobs:
+  direct:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check tag and version
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main"
+            exit 1
+          fi
+          version=$(awk '/MARKETING_VERSION:/ {print $2; exit}' project.yml)
+          build=$(awk '/CURRENT_PROJECT_VERSION:/ {print $2; exit}' project.yml)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match MARKETING_VERSION $version"
+            exit 1
+          fi
+          if [ ! -f "release-notes/$TAG.md" ]; then
+            echo "::error::Add release-notes/$TAG.md"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+
+      - name: Check secrets
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          PROFILE: ${{ secrets.DEVELOPER_ID_PROFILE }}
+          ASC_KEY: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          SPARKLE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          missing=""
+          for name in P12 P12_PASSWORD PROFILE ASC_KEY ASC_KEY_ID ASC_ISSUER_ID SPARKLE_KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing"
+            exit 1
+          fi
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+
+          curl -fsSL -o "$RUNNER_TEMP/sparkle.tar.xz" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  $RUNNER_TEMP/sparkle.tar.xz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          tar -xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+
+          git clone --quiet https://github.com/create-dmg/create-dmg "$RUNNER_TEMP/create-dmg"
+          git -C "$RUNNER_TEMP/create-dmg" checkout --quiet "$CREATE_DMG_COMMIT"
+
+      - name: Import signing certificate and profile
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          PROFILE: ${{ secrets.DEVELOPER_ID_PROFILE }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          set -- "$keychain"
+          while IFS= read -r line; do
+            line=${line#"${line%%[![:space:]]*}"}
+            set -- "$@" "${line//\"/}"
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$@"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+          dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$dir"
+          echo "$PROFILE" | base64 --decode > "$RUNNER_TEMP/profile.provisionprofile"
+          uuid=$(security cms -D -i "$RUNNER_TEMP/profile.provisionprofile" | plutil -extract UUID raw -)
+          cp "$RUNNER_TEMP/profile.provisionprofile" "$dir/$uuid.provisionprofile"
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          xcodebuild archive \
+            -scheme 'ntfyd Direct' \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath "$RUNNER_TEMP/ntfyd.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN"
+
+      - name: Export
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>developer-id</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Developer ID Application</string>
+            <key>provisioningProfiles</key>
+            <dict><key>$BUNDLE_ID</key><string>ntfyd Direct</string></dict>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/ntfyd.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/export/ntfyd.app"
+
+      - name: Notarize app
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ASC_KEY" > "$RUNNER_TEMP/asc.p8"
+          ditto -c -k --keepParent "$RUNNER_TEMP/export/ntfyd.app" "$RUNNER_TEMP/ntfyd.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/ntfyd.zip" --key "$RUNNER_TEMP/asc.p8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m
+          xcrun stapler staple "$RUNNER_TEMP/export/ntfyd.app"
+
+      - name: Build DMG
+        run: |
+          set -euo pipefail
+          tiffutil -cathidpicheck release/dmg-background.png release/dmg-background@2x.png -out "$RUNNER_TEMP/background.tiff"
+          dmg="$RUNNER_TEMP/ntfyd-$VERSION.dmg"
+          "$RUNNER_TEMP/create-dmg/create-dmg" \
+            --volname "ntfyd" \
+            --background "$RUNNER_TEMP/background.tiff" \
+            --window-pos 200 160 \
+            --window-size 660 420 \
+            --icon-size 112 \
+            --icon "ntfyd.app" 170 200 \
+            --hide-extension "ntfyd.app" \
+            --app-drop-link 490 200 \
+            --no-internet-enable \
+            "$dmg" "$RUNNER_TEMP/export/ntfyd.app"
+          codesign --sign "Developer ID Application" --keychain "$KEYCHAIN" --timestamp "$dmg"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Notarize DMG
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/asc.p8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m
+          xcrun stapler staple "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          rm -f "$RUNNER_TEMP/asc.p8"
+
+      - name: Sign update
+        env:
+          SPARKLE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          signature=$(printf '%s' "$SPARKLE_KEY" | "$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file - "$DMG")
+          echo "SIGNATURE=$signature" >> "$GITHUB_ENV"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" "$DMG" --title "ntfyd $VERSION" --notes-file "release-notes/$TAG.md" --verify-tag
+
+      - name: Update appcast
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/ntfyd-$VERSION.dmg"
+          pushed=no
+          for _ in 1 2 3; do
+            git fetch origin main
+            git checkout -B main origin/main
+            python3 scripts/appcast.py --appcast docs/public/appcast.xml --version "$VERSION" --build "$BUILD" --url "$url" --signature "$SIGNATURE"
+            git add docs/public/appcast.xml
+            git commit -m "chore: appcast for $TAG"
+            if git push origin main; then
+              pushed=yes
+              break
+            fi
+            sleep 5
+          done
+          if [ "$pushed" != yes ]; then
+            echo "::error::Could not push the appcast to main"
+            exit 1
+          fi
+          gh workflow run docs.yml --ref main
+
+      - name: Clean up
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/asc.p8" "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.provisionprofile"
+          [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" || true
