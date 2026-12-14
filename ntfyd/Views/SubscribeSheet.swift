@@ -12,6 +12,7 @@ struct SubscribeSheet: View {
     @State private var displayName = ""
     @State private var glyph = Topic.defaultGlyph
     @State private var history = "all"
+    @State private var minPriority = 1
     @State private var error: String?
 
     static let glyphs = [
@@ -64,6 +65,11 @@ struct SubscribeSheet: View {
                     Text("Last 3 days").tag("3d")
                     Text("None").tag("none")
                 }
+                Picker("Notify for", selection: $minPriority) {
+                    ForEach(PriorityLevel.all, id: \.value) { level in
+                        Text(level.title).tag(level.value)
+                    }
+                }
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
@@ -106,11 +112,25 @@ struct SubscribeSheet: View {
             return
         }
         do {
-            let created = try app.library.addTopic(serverID: serverID, name: topic, displayName: displayName.trimmingCharacters(in: .whitespaces), glyph: glyph, history: history)
+            let created = try app.library.addTopic(serverID: serverID, name: topic, displayName: displayName.trimmingCharacters(in: .whitespaces), glyph: glyph, history: history, minPriority: minPriority)
             dismiss()
             onSubscribed(created.id)
+            Task { await app.notifier.requestAuthorization() }
         } catch {
             self.error = error.localizedDescription
         }
     }
+}
+
+struct PriorityLevel {
+    let value: Int
+    let title: String
+
+    static let all = [
+        PriorityLevel(value: 1, title: "All messages"),
+        PriorityLevel(value: 2, title: "Low and above"),
+        PriorityLevel(value: 3, title: "Default and above"),
+        PriorityLevel(value: 4, title: "High and urgent"),
+        PriorityLevel(value: 5, title: "Urgent only"),
+    ]
 }

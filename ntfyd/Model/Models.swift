@@ -72,6 +72,11 @@ final class Topic {
     var title: String {
         displayName.isEmpty ? name : displayName
     }
+
+    var isMuted: Bool {
+        guard let mutedUntil else { return false }
+        return mutedUntil > .now
+    }
 }
 
 @Model

@@ -81,15 +81,38 @@ struct Sidebar: View {
                             .selectionDisabled()
                     }
                     ForEach(topics.filter { $0.serverID == server.id }) { topic in
-                        Label(topic.title, systemImage: topic.glyph)
-                            .badge(counts[topic.id] ?? 0)
-                            .tag(SidebarItem.topic(topic.id))
-                            .contextMenu {
-                                Button("Mark All Read") { app.library.markAllRead(topicID: topic.id) }
-                                Button("Clear Messages…") { confirm = .clear(topic.id, topic.title) }
-                                Divider()
-                                Button("Unsubscribe…", role: .destructive) { confirm = .unsubscribe(topic.id, topic.title) }
+                        HStack {
+                            Label(topic.title, systemImage: topic.glyph)
+                                .foregroundStyle(topic.isMuted ? .secondary : .primary)
+                            if topic.isMuted {
+                                Spacer()
+                                Image(systemName: "bell.slash").foregroundStyle(.tertiary)
                             }
+                        }
+                        .badge(counts[topic.id] ?? 0)
+                        .tag(SidebarItem.topic(topic.id))
+                        .contextMenu {
+                            Button("Mark All Read") { app.library.markAllRead(topicID: topic.id) }
+                            Menu("Notifications") {
+                                Picker("Notify for", selection: Binding(get: { topic.minPriority }, set: { app.library.setMinPriority(topic, $0) })) {
+                                    ForEach(PriorityLevel.all, id: \.value) { level in
+                                        Text(level.title).tag(level.value)
+                                    }
+                                }
+                                .pickerStyle(.inline)
+                                Divider()
+                                if topic.isMuted {
+                                    Button("Unmute") { app.library.muteTopic(topic, nil) }
+                                } else {
+                                    ForEach(MuteOption.allCases) { option in
+                                        Button("Mute \(option.title.prefix(1).lowercased())\(option.title.dropFirst())") { app.library.muteTopic(topic, option) }
+                                    }
+                                }
+                            }
+                            Button("Clear Messages…") { confirm = .clear(topic.id, topic.title) }
+                            Divider()
+                            Button("Unsubscribe…", role: .destructive) { confirm = .unsubscribe(topic.id, topic.title) }
+                        }
                     }
                 } header: {
                     ServerHeader(server: server, state: app.hub.state(for: server.id))

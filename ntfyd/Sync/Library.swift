@@ -5,6 +5,17 @@ import SwiftData
 struct Library {
     let container: ModelContainer
     let hub: ConnectionHub
+    var notifier: Notifier?
+
+    init(container: ModelContainer, hub: ConnectionHub, notifier: Notifier? = nil) {
+        self.container = container
+        self.hub = hub
+        self.notifier = notifier
+    }
+
+    private func dismiss(_ messages: [StoredMessage]) {
+        notifier?.remove(messages.map { NotificationPolicy.identifier(topicID: $0.topicID, sequence: $0.sequenceID) })
+    }
 
     private var context: ModelContext { container.mainContext }
 
@@ -33,6 +44,8 @@ struct Library {
 
     func removeServer(_ id: UUID) {
         hub.stop(id)
+        let topicIDs = (try? context.fetch(FetchDescriptor<Topic>(predicate: #Predicate { $0.serverID == id })))?.map(\.id) ?? []
+        notifier?.removeThreads(Set(topicIDs))
         try? context.delete(model: StoredMessage.self, where: #Predicate { $0.serverID == id })
         try? context.delete(model: Topic.self, where: #Predicate { $0.serverID == id })
         try? context.delete(model: Server.self, where: #Predicate { $0.id == id })
@@ -46,9 +59,10 @@ struct Library {
     }
 
     @discardableResult
-    func addTopic(serverID: UUID, name: String, displayName: String, glyph: String, history: String) throws -> Topic {
+    func addTopic(serverID: UUID, name: String, displayName: String, glyph: String, history: String, minPriority: Int = 1) throws -> Topic {
         let count = (try? context.fetchCount(FetchDescriptor<Topic>(predicate: #Predicate { $0.serverID == serverID }))) ?? 0
         let topic = Topic(serverID: serverID, name: name, displayName: displayName, glyph: glyph, history: history, order: count)
+        topic.minPriority = min(max(minPriority, 1), 5)
         context.insert(topic)
         try context.save()
         hub.restart(serverID)
@@ -60,6 +74,7 @@ struct Library {
         descriptor.fetchLimit = 1
         guard let topic = try? context.fetch(descriptor).first else { return }
         let serverID = topic.serverID
+        notifier?.removeThreads([id])
         try? context.delete(model: StoredMessage.self, where: #Predicate { $0.topicID == id })
         context.delete(topic)
         try? context.save()
@@ -76,6 +91,7 @@ struct Library {
         guard message.isRead != read else { return }
         message.isRead = read
         try? context.save()
+        if read { dismiss([message]) }
     }
 
     func toggleRead(_ message: StoredMessage) {
@@ -92,6 +108,7 @@ struct Library {
         message.isRead = true
         message.isSaved = false
         try? context.save()
+        dismiss([message])
     }
 
     func markAllRead(topicID: UUID) {
@@ -107,13 +124,26 @@ struct Library {
             message.isSaved = false
         }
         try? context.save()
+        notifier?.removeThreads([topicID])
+    }
+
+    func setMinPriority(_ topic: Topic, _ priority: Int) {
+        topic.minPriority = min(max(priority, 1), 5)
+        try? context.save()
+    }
+
+    func muteTopic(_ topic: Topic, _ option: MuteOption?) {
+        topic.mutedUntil = option?.until()
+        try? context.save()
     }
 
     func markAllRead(_ messages: [StoredMessage]) {
-        for message in messages where !message.isRead {
+        let changed = messages.filter { !$0.isRead }
+        for message in changed {
             message.isRead = true
         }
         try? context.save()
+        dismiss(changed)
     }
 
     func publish(topicID: UUID, message: String, title: String? = nil) async throws {

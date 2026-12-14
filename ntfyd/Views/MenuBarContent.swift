@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuBarLabel: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
     @AppStorage(Prefs.menuBarCount) private var showCount = true
     @Query(filter: #Predicate<StoredMessage> { !$0.isRead && !$0.isHidden }) private var unread: [StoredMessage]
 
@@ -15,6 +16,9 @@ struct MenuBarLabel: View {
             }
         }
         .accessibilityLabel(unread.isEmpty ? "ntfyd" : "ntfyd, \(unread.count) unread")
+        .onAppear {
+            app.openMain = { openWindow(id: WindowID.main) }
+        }
     }
 }
 
@@ -215,6 +219,9 @@ struct MenuBarContent: View {
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 4)
+                        if topic.isMuted {
+                            Image(systemName: "bell.slash").font(.caption).foregroundStyle(.secondary)
+                        }
                         if let count = counts[topic.id], count > 0 {
                             CountBadge(count: count, urgent: unread.contains { $0.topicID == topic.id && $0.priority >= 5 })
                         }

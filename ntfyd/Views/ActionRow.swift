@@ -83,36 +83,15 @@ struct ActionRow: View {
     private func run(_ action: NtfyAction, index: Int) {
         result = nil
         failed = false
-        switch ActionRunner.kind(action) {
-        case .view:
-            if let url = SafeURL.open(action.url) { NSWorkspace.shared.open(url) }
-            finish(action)
-        case .copy:
-            Clipboard.copy(action.value ?? "")
-            result = "Copied"
-            finish(action)
-        case .http:
-            guard allowHttp else { return }
-            running = index
-            Task {
-                defer { running = nil }
-                do {
-                    try await ActionRunner.run(action)
-                    result = "\(action.label): done"
-                    finish(action)
-                } catch {
-                    failed = true
-                    result = "\(action.label): \(error.localizedDescription)"
-                }
+        running = index
+        Task {
+            defer { running = nil }
+            do {
+                result = try await ActionPerformer.perform(action, on: message, library: app.library)
+            } catch {
+                failed = true
+                result = "\(action.label): \(error.localizedDescription)"
             }
-        default:
-            break
-        }
-    }
-
-    private func finish(_ action: NtfyAction) {
-        if action.clear == true {
-            app.library.setRead(message, true)
         }
     }
 }
@@ -120,4 +99,5 @@ struct ActionRow: View {
 enum Prefs {
     static let allowHttpActions = "allowHttpActions"
     static let menuBarCount = "menuBarCount"
+    static let banners = "banners"
 }

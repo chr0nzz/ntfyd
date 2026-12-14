@@ -102,4 +102,23 @@ enum Markdown {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
+
+    static func plain(_ text: String) -> String {
+        blocks(text).map { block -> String in
+            switch block {
+            case let .heading(_, text), let .paragraph(text), let .quote(text):
+                String(inline(text).characters)
+            case let .bullets(items):
+                items.map { "• " + String(inline($0).characters) }.joined(separator: "\n")
+            case let .numbered(start, items):
+                items.enumerated().map { "\(start + $0.offset). " + String(inline($0.element).characters) }.joined(separator: "\n")
+            case let .code(code):
+                code
+            case .rule:
+                ""
+            }
+        }
+        .filter { !$0.isEmpty }
+        .joined(separator: "\n")
+    }
 }

@@ -7,7 +7,7 @@ struct SettingsView: View {
                 GeneralSettings()
             }
             Tab("Notifications", systemImage: "bell.badge") {
-                Pending(title: "Notifications")
+                NotificationSettings()
             }
             Tab("Servers", systemImage: "server.rack") {
                 Pending(title: "Servers")
@@ -81,5 +81,47 @@ private struct AdvancedSettings: View {
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct NotificationSettings: View {
+    @Environment(AppModel.self) private var app
+    @AppStorage(Prefs.banners) private var banners = true
+
+    var body: some View {
+        Form {
+            LabeledContent("System permission") {
+                HStack {
+                    Text(statusText).foregroundStyle(.secondary)
+                    if app.notifier.status == .notDetermined {
+                        Button("Allow") { Task { await app.notifier.requestAuthorization() } }
+                    } else {
+                        Button("Open System Settings") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=dev.xyzlab.ntfyd") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    }
+                }
+            }
+            Toggle(isOn: $banners) {
+                Text("Show notifications")
+                Text("Messages still arrive in the inbox when this is off.")
+            }
+            Text("Priority 5 messages are time sensitive and can break through Focus. Priority 1 and 2 arrive quietly in Notification Center. Set a minimum priority or mute a topic from its menu in the sidebar.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+        .task { await app.notifier.refreshStatus() }
+    }
+
+    private var statusText: String {
+        switch app.notifier.status {
+        case .authorized, .provisional, .ephemeral: "Allowed"
+        case .denied: "Off"
+        default: "Not asked yet"
+        }
     }
 }
