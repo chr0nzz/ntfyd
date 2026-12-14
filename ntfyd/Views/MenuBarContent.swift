@@ -378,7 +378,7 @@ private struct Chip: View {
             .font(.caption)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .foregroundStyle(selected ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+            .foregroundStyle(selected ? AnyShapeStyle(.onTint) : AnyShapeStyle(.primary))
             .background(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .capsule)
         }
         .buttonStyle(.plain)
@@ -395,7 +395,7 @@ struct CountBadge: View {
             .monospacedDigit()
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .foregroundStyle(urgent ? AnyShapeStyle(.white) : AnyShapeStyle(.background))
+            .foregroundStyle(urgent ? AnyShapeStyle(.white) : AnyShapeStyle(.onTint))
             .background(urgent ? AnyShapeStyle(.red) : AnyShapeStyle(.tint), in: .capsule)
     }
 }

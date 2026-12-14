@@ -134,7 +134,7 @@ struct TopicTile: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
             .padding(.horizontal, 4)
-            .foregroundStyle(selected ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+            .foregroundStyle(selected ? AnyShapeStyle(.onTint) : AnyShapeStyle(.primary))
             .background(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 9))
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
@@ -183,7 +183,8 @@ struct TopicRail: View {
                 RailItem(title: "Subscribe to topic", symbol: "plus", selected: false, action: subscribe)
                     .foregroundStyle(.secondary)
             }
-            .padding(.vertical, 6)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
             .frame(maxWidth: .infinity)
         }
         .frame(width: 52)
@@ -209,7 +210,7 @@ private struct RailItem: View {
                 }
             }
             .frame(width: 34, height: 34)
-            .foregroundStyle(selected ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+            .foregroundStyle(selected ? AnyShapeStyle(.onTint) : AnyShapeStyle(.primary))
             .background(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 9))
             .opacity(muted && !selected ? 0.6 : 1)
             .overlay(alignment: .topTrailing) {

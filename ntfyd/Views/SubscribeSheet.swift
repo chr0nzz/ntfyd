@@ -159,7 +159,7 @@ struct GlyphPicker: View {
                 } label: {
                     Image(systemName: symbol)
                         .frame(width: 30, height: 30)
-                        .foregroundStyle(selection == symbol ? AnyShapeStyle(.background) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(selection == symbol ? AnyShapeStyle(.onTint) : AnyShapeStyle(.secondary))
                         .background(selection == symbol ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)

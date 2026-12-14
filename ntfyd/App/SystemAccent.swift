@@ -22,3 +22,9 @@ extension View {
         modifier(SystemAccent())
     }
 }
+
+extension ShapeStyle where Self == Color {
+    static var onTint: Color {
+        Color(nsColor: .textBackgroundColor)
+    }
+}
