@@ -23,6 +23,9 @@ struct NtfydApp: App {
         }
         .defaultSize(width: 1180, height: 720)
         .windowToolbarStyle(.unified)
+        .commands {
+            MessageCommands(app: app)
+        }
 
         Settings {
             SettingsView()

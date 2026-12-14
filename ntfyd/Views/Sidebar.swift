@@ -36,6 +36,30 @@ struct Sidebar: View {
     @Query(sort: [SortDescriptor(\Server.order), SortDescriptor(\Server.createdAt)]) private var servers: [Server]
     @Query(sort: [SortDescriptor(\Topic.order), SortDescriptor(\Topic.createdAt)]) private var topics: [Topic]
     @Query(filter: #Predicate<StoredMessage> { !$0.isRead && !$0.isHidden }) private var unread: [StoredMessage]
+    @State private var confirm: Confirm?
+
+    enum Confirm: Identifiable {
+        case clear(UUID, String)
+        case unsubscribe(UUID, String)
+        case removeServer(UUID, String)
+
+        var id: String {
+            switch self {
+            case let .clear(id, _): "clear-\(id)"
+            case let .unsubscribe(id, _): "unsub-\(id)"
+            case let .removeServer(id, _): "server-\(id)"
+            }
+        }
+    }
+
+    private var confirmTitle: String {
+        switch confirm {
+        case let .clear(_, name): "Clear all messages in \(name)?"
+        case let .unsubscribe(_, name): "Unsubscribe from \(name)?"
+        case let .removeServer(_, name): "Remove \(name)?"
+        case nil: ""
+        }
+    }
 
     var body: some View {
         let counts = Dictionary(grouping: unread, by: \.topicID).mapValues(\.count)
@@ -61,10 +85,10 @@ struct Sidebar: View {
                             .badge(counts[topic.id] ?? 0)
                             .tag(SidebarItem.topic(topic.id))
                             .contextMenu {
-                                Button("Unsubscribe", role: .destructive) {
-                                    if selection == .topic(topic.id) { selection = .inbox(.all) }
-                                    app.library.removeTopic(topic.id)
-                                }
+                                Button("Mark All Read") { app.library.markAllRead(topicID: topic.id) }
+                                Button("Clear Messages…") { confirm = .clear(topic.id, topic.title) }
+                                Divider()
+                                Button("Unsubscribe…", role: .destructive) { confirm = .unsubscribe(topic.id, topic.title) }
                             }
                     }
                 } header: {
@@ -73,15 +97,36 @@ struct Sidebar: View {
                             Button("Subscribe to Topic…") { app.sheet = .subscribe(serverID: server.id) }
                             Button("Reconnect") { app.hub.restart(server.id) }
                             Divider()
-                            Button("Remove Server", role: .destructive) {
-                                selection = .inbox(.all)
-                                app.library.removeServer(server.id)
+                            Button("Remove Server…", role: .destructive) {
+                                confirm = .removeServer(server.id, server.name)
                             }
                         }
                 }
             }
         }
         .navigationSplitViewColumnWidth(min: 210, ideal: 248, max: 320)
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { item in
+            switch item {
+            case let .clear(id, _):
+                Button("Clear Messages", role: .destructive) { app.library.clearTopic(id) }
+            case let .unsubscribe(id, _):
+                Button("Unsubscribe", role: .destructive) {
+                    if selection == .topic(id) { selection = .inbox(.all) }
+                    app.library.removeTopic(id)
+                }
+            case let .removeServer(id, _):
+                Button("Remove Server", role: .destructive) {
+                    selection = .inbox(.all)
+                    app.library.removeServer(id)
+                }
+            }
+        } message: { item in
+            switch item {
+            case .clear: Text("Saved messages are cleared too.")
+            case .unsubscribe: Text("Its messages are removed from this Mac.")
+            case .removeServer: Text("Its topics and messages are removed from this Mac, and the sign in is deleted from the Keychain.")
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             HStack {
                 Button("Subscribe to Topic", systemImage: "plus") {

@@ -6,13 +6,14 @@ struct MainWindow: View {
     @Query private var servers: [Server]
     @State private var selection: SidebarItem? = .inbox(.all)
     @State private var message: String?
+    @State private var query = ""
 
     var body: some View {
         @Bindable var app = app
         NavigationSplitView {
             Sidebar(selection: $selection)
         } content: {
-            MessageList(scope: selection ?? .inbox(.all), selection: $message)
+            MessageList(scope: selection ?? .inbox(.all), query: query, selection: $message)
                 .id(selection)
         } detail: {
             if servers.isEmpty {
@@ -22,6 +23,8 @@ struct MainWindow: View {
             }
         }
         .frame(minWidth: 900, minHeight: 520)
+        .searchable(text: $query, placement: .sidebar, prompt: "Search")
+        .focusedSceneValue(\.messageKey, message)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu("Add", systemImage: "plus") {

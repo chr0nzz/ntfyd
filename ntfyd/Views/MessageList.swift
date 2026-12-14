@@ -1,22 +1,24 @@
+import AppKit
 import SwiftData
 import SwiftUI
 
 struct MessageList: View {
     let scope: SidebarItem
+    let query: String
     @Binding var selection: String?
     @Environment(AppModel.self) private var app
     @Query private var messages: [StoredMessage]
     @Query private var topics: [Topic]
+    @State private var pinned: Set<String> = []
 
-    init(scope: SidebarItem, selection: Binding<String?>) {
+    init(scope: SidebarItem, query: String, selection: Binding<String?>) {
         self.scope = scope
+        self.query = query
         _selection = selection
         let predicate: Predicate<StoredMessage>
         switch scope {
-        case .inbox(.all):
+        case .inbox(.all), .inbox(.unread):
             predicate = #Predicate { !$0.isHidden }
-        case .inbox(.unread):
-            predicate = #Predicate { !$0.isHidden && !$0.isRead }
         case .inbox(.high):
             predicate = #Predicate { !$0.isHidden && $0.priority >= 4 }
         case .inbox(.saved):
@@ -29,31 +31,71 @@ struct MessageList: View {
 
     var body: some View {
         let byID = Dictionary(topics.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let visible = messages.filter { message in
+            if scope == .inbox(.unread), message.isRead, !pinned.contains(message.key) { return false }
+            return MessageFilter.matches(title: message.title, body: message.body, tags: message.tags, topic: byID[message.topicID]?.name, query: query)
+        }
+        let keys = visible.map(\.key)
         Group {
-            if messages.isEmpty {
-                ContentUnavailableView("No Messages", systemImage: "tray", description: Text(emptyHint))
+            if visible.isEmpty {
+                if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    ContentUnavailableView("No Messages", systemImage: "tray", description: Text(emptyHint))
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
             } else {
-                List(messages, id: \.key, selection: $selection) { message in
-                    MessageRow(message: message, topic: byID[message.topicID])
+                List(selection: $selection) {
+                    ForEach(DayGroup.sections(visible, date: \.time)) { section in
+                        Section(section.title) {
+                            ForEach(section.items, id: \.key) { message in
+                                MessageRow(message: message, topic: byID[message.topicID])
+                                    .tag(message.key as String?)
+                                    .contextMenu { MessageMenu(message: message) }
+                            }
+                        }
+                    }
+                }
+                .onDeleteCommand {
+                    if let selection, let message = visible.first(where: { $0.key == selection }) {
+                        app.library.delete(message)
+                    }
                 }
             }
         }
         .navigationTitle(title(byID))
-        .navigationSubtitle("\(messages.filter { !$0.isRead }.count) unread")
+        .navigationSubtitle("\(visible.filter { !$0.isRead }.count) unread")
         .toolbar {
             ToolbarItem {
                 Button("Mark All Read", systemImage: "checkmark.circle") {
-                    app.library.markAllRead(messages)
+                    app.library.markAllRead(visible)
                 }
-                .disabled(!messages.contains { !$0.isRead })
+                .disabled(!visible.contains { !$0.isRead })
             }
         }
         .navigationSplitViewColumnWidth(min: 300, ideal: 380)
+        .onChange(of: selection) { _, key in
+            if let key { pinned.insert(key) }
+        }
+        .onChange(of: keys) { old, new in
+            reselect(old: old, new: new)
+        }
+    }
+
+    private func reselect(old: [String], new: [String]) {
+        guard let current = selection, !new.contains(current), let index = old.firstIndex(of: current) else { return }
+        let present = Set(new)
+        let after = old[(index + 1)...].first { present.contains($0) }
+        let before = old[..<index].reversed().first { present.contains($0) }
+        selection = after ?? before
     }
 
     private var emptyHint: String {
-        if case .topic = scope { return "Messages sent to this topic show up here." }
-        return "Nothing here yet."
+        switch scope {
+        case .topic: "Messages sent to this topic show up here."
+        case .inbox(.saved): "Save a message to keep it here."
+        case .inbox(.unread): "You are all caught up."
+        default: "Nothing here yet."
+        }
     }
 
     private func title(_ topics: [UUID: Topic]) -> String {
@@ -64,12 +106,32 @@ struct MessageList: View {
     }
 }
 
+struct MessageMenu: View {
+    let message: StoredMessage
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Button(message.isRead ? "Mark as Unread" : "Mark as Read") { app.library.toggleRead(message) }
+        Button(message.isSaved ? "Remove from Saved" : "Save") { app.library.toggleSaved(message) }
+        Button("Copy Message") { Clipboard.copy(Clipboard.text(of: message)) }
+        if let url = SafeURL.open(message.click) {
+            Button("Open Link") { NSWorkspace.shared.open(url) }
+        }
+        Divider()
+        Button("Delete", role: .destructive) { app.library.delete(message) }
+    }
+}
+
 struct MessageRow: View {
     let message: StoredMessage
     let topic: Topic?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 8) {
+            Circle()
+                .fill(message.isRead ? AnyShapeStyle(.clear) : AnyShapeStyle(.tint))
+                .frame(width: 6, height: 6)
+                .padding(.top, 11)
             GlyphTile(symbol: topic?.glyph ?? Topic.defaultGlyph, priority: message.priority)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
@@ -91,17 +153,18 @@ struct MessageRow: View {
                 HStack(spacing: 6) {
                     PriorityPill(priority: message.priority)
                     Text("#\(topic?.name ?? "")")
+                    if message.attachment != nil {
+                        Image(systemName: "paperclip")
+                    }
+                    if message.isSaved {
+                        Image(systemName: "star.fill")
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.tertiary)
             }
         }
         .padding(.vertical, 4)
-        .overlay(alignment: .leading) {
-            if !message.isRead {
-                Circle().fill(.tint).frame(width: 6, height: 6).offset(x: -9)
-            }
-        }
     }
 }
 
