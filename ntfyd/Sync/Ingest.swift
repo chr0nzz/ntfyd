@@ -1,0 +1,84 @@
+import Foundation
+import SwiftData
+
+@MainActor
+enum Ingest {
+    enum Outcome: Equatable {
+        case inserted
+        case updated
+        case cleared
+        case deleted
+        case ignored
+    }
+
+    @discardableResult
+    static func apply(_ event: NtfyEvent, to topic: Topic, in context: ModelContext) -> Outcome {
+        switch event.event {
+        case .message, .messageClear, .messageDelete:
+            guard !event.id.isEmpty else { return .ignored }
+            topic.cursor = max(topic.cursor, event.time)
+        default:
+            return .ignored
+        }
+        let current = latest(sequence: event.sequence, topicID: topic.id, in: context)
+        switch event.event {
+        case .message:
+            return message(event, topic: topic, current: current, in: context)
+        case .messageClear:
+            guard let current, !current.isRead else { return .ignored }
+            current.isRead = true
+            return .cleared
+        case .messageDelete:
+            guard let current, !current.isHidden else { return .ignored }
+            current.isHidden = true
+            current.isRead = true
+            return .deleted
+        default:
+            return .ignored
+        }
+    }
+
+    private static func message(_ event: NtfyEvent, topic: Topic, current: StoredMessage?, in context: ModelContext) -> Outcome {
+        if exists(key: StoredMessage.key(topicID: topic.id, messageID: event.id), in: context) {
+            return .ignored
+        }
+        if let current {
+            guard !current.seenIDs.contains(event.id) else { return .ignored }
+            let incoming = Date(timeIntervalSince1970: TimeInterval(event.time))
+            guard incoming >= current.time else { return .ignored }
+            current.apply(event)
+            current.isRead = false
+            current.isHidden = false
+            current.receivedAt = .now
+            return .updated
+        }
+        context.insert(StoredMessage(event: event, topic: topic))
+        return .inserted
+    }
+
+    static func latest(sequence: String, topicID: UUID, in context: ModelContext) -> StoredMessage? {
+        var descriptor = FetchDescriptor<StoredMessage>(
+            predicate: #Predicate { $0.topicID == topicID && $0.sequenceID == sequence },
+            sortBy: [SortDescriptor(\.time, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    static func exists(key: String, in context: ModelContext) -> Bool {
+        var descriptor = FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.key == key })
+        descriptor.fetchLimit = 1
+        return ((try? context.fetchCount(descriptor)) ?? 0) > 0
+    }
+
+    static func prune(topicID: UUID, keep: Int, in context: ModelContext) {
+        let descriptor = FetchDescriptor<StoredMessage>(
+            predicate: #Predicate { $0.topicID == topicID && !$0.isSaved },
+            sortBy: [SortDescriptor(\.time, order: .reverse)]
+        )
+        guard let all = try? context.fetch(descriptor), all.count > keep else { return }
+        for message in all.dropFirst(max(keep, 0)) {
+            context.delete(message)
+        }
+    }
+}
