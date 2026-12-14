@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<style>.bg{fill:#f5f6f8}.fg{stroke:#45484f}.dot{fill:#45484f}@media (prefers-color-scheme:dark){.bg{fill:#2a2b30}.fg{stroke:#d4d6db}.dot{fill:#d4d6db}}</style>
+<rect class="bg" width="1024" height="1024" rx="230"/>
+<g transform="translate(174 174) scale(10.5625)" fill="none" class="fg" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 13h36a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7H29l-11 8.5V46h-4a7 7 0 0 1-7-7V20a7 7 0 0 1 7-7z"/>
+<circle class="dot" cx="32" cy="29.5" r="3.4" stroke="none"/>
+<path d="M25 22.5a10 10 0 0 0 0 14M39 22.5a10 10 0 0 1 0 14"/>
+<path d="M20.5 18a16.5 16.5 0 0 0 0 23M43.5 18a16.5 16.5 0 0 1 0 23" opacity=".55"/>
+</g>
+</svg>
