@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 struct AddServerSheet: View {
@@ -10,6 +11,7 @@ struct AddServerSheet: View {
     @State private var username = ""
     @State private var password = ""
     @State private var token = ""
+    @State private var importSubscriptions = true
     @State private var working = false
     @State private var error: String?
 
@@ -41,6 +43,10 @@ struct AddServerSheet: View {
                     SecureField("Access token", text: $token, prompt: Text("tk_"))
                 }
                 if auth != .none {
+                    Toggle(isOn: $importSubscriptions) {
+                        Text("Sync subscriptions with this account")
+                        Text("Imports your topics now and keeps them in step with the ntfy web app and phone apps.")
+                    }
                     Text(auth == .basic ? "Your password is swapped for an access token, stored in the Keychain." : "Stored in the Keychain.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -107,10 +113,14 @@ struct AddServerSheet: View {
                     base: base,
                     auth: result.auth,
                     username: result.username,
-                    secret: result.secret
+                    secret: result.secret,
+                    syncSubscriptions: importSubscriptions
                 )
+                await app.syncer.sync(server.id)
+                let serverID = server.id
+                let imported = (try? app.container.mainContext.fetchCount(FetchDescriptor<Topic>(predicate: #Predicate { $0.serverID == serverID }))) ?? 0
                 dismiss()
-                onAdded(server.id)
+                if imported == 0 { onAdded(server.id) }
             } catch {
                 self.error = error.localizedDescription
             }

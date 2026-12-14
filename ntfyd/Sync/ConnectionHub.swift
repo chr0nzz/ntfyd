@@ -28,6 +28,7 @@ final class ConnectionHub {
 
     private(set) var states: [UUID: State] = [:]
     var onIngest: ((StoredMessage?, Ingest.Outcome, Bool) -> Void)?
+    var onAccountEvent: ((UUID) -> Void)?
 
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
@@ -159,7 +160,8 @@ final class ConnectionHub {
                 return
             }
             let topics = topics(for: id)
-            guard !topics.isEmpty else {
+            let syncTopic = server.syncSubscriptions && Endpoint.isValidTopic(server.syncTopic) && !topics.contains(where: { $0.name == server.syncTopic }) ? server.syncTopic : ""
+            guard !topics.isEmpty || !syncTopic.isEmpty else {
                 states[id] = .idle
                 return
             }
@@ -179,11 +181,16 @@ final class ConnectionHub {
                 }
                 try Task.checkCancellation()
                 let since = Since.stream(cursors: self.topics(for: id).map(\.cursor))
-                let url = Endpoint.subscribe(base: base, topics: topics.map(\.name), since: since)
+                let streamTopics = topics.map(\.name) + (syncTopic.isEmpty ? [] : [syncTopic])
+                let url = Endpoint.subscribe(base: base, topics: streamTopics, since: since)
                 for try await event in NtfyClient.stream(NtfyClient.request(url, credentials: credentials)) {
                     if event.event == .open {
                         states[id] = .connected(since: .now)
                         attempt = 0
+                        continue
+                    }
+                    if !syncTopic.isEmpty && event.topic == syncTopic {
+                        if event.event == .message && event.time >= connectAt - 5 { onAccountEvent?(id) }
                         continue
                     }
                     guard let topicID = names[event.topic], let topic = topic(topicID) else { continue }

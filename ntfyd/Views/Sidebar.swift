@@ -52,6 +52,18 @@ struct Sidebar: View {
         }
     }
 
+    private func reserve(_ topic: Topic, _ everyone: String?) {
+        Task {
+            do {
+                try await app.syncer.reserve(topic, everyone: everyone)
+            } catch {
+                if let server = servers.first(where: { $0.id == topic.serverID }) {
+                    server.syncError = "Reservation failed: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
     private var confirmTitle: String {
         switch confirm {
         case let .clear(_, name): "Clear all messages in \(name)?"
@@ -73,6 +85,13 @@ struct Sidebar: View {
             }
             ForEach(servers) { server in
                 Section {
+                    if !server.syncError.isEmpty {
+                        Label(server.syncError, systemImage: "arrow.triangle.2.circlepath")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .lineLimit(2)
+                            .selectionDisabled()
+                    }
                     if let problem = app.hub.state(for: server.id).problem {
                         Label(problem, systemImage: "exclamationmark.triangle")
                             .font(.caption)
@@ -84,8 +103,13 @@ struct Sidebar: View {
                         HStack {
                             Label(topic.title, systemImage: topic.glyph)
                                 .foregroundStyle(topic.isMuted ? .secondary : .primary)
-                            if topic.isMuted {
+                            if topic.isMuted || !topic.reservation.isEmpty {
                                 Spacer()
+                            }
+                            if !topic.reservation.isEmpty {
+                                Image(systemName: "lock").foregroundStyle(.tertiary).help(Reservation.title(topic.reservation))
+                            }
+                            if topic.isMuted {
                                 Image(systemName: "bell.slash").foregroundStyle(.tertiary)
                             }
                         }
@@ -109,6 +133,18 @@ struct Sidebar: View {
                                     }
                                 }
                             }
+                            if server.auth != .none && (server.reservationsEnabled || !topic.reservation.isEmpty) {
+                                Menu("Reservation") {
+                                    ForEach(Reservation.options, id: \.value) { option in
+                                        Button(option.title) { reserve(topic, option.value) }
+                                            .disabled(topic.reservation == option.value)
+                                    }
+                                    if !topic.reservation.isEmpty {
+                                        Divider()
+                                        Button("Remove Reservation") { reserve(topic, nil) }
+                                    }
+                                }
+                            }
                             Button("Clear Messages…") { confirm = .clear(topic.id, topic.title) }
                             Divider()
                             Button("Unsubscribe…", role: .destructive) { confirm = .unsubscribe(topic.id, topic.title) }
@@ -119,6 +155,15 @@ struct Sidebar: View {
                         .contextMenu {
                             Button("Subscribe to Topic…") { app.sheet = .subscribe(serverID: server.id) }
                             Button("Reconnect") { app.hub.restart(server.id) }
+                            if server.auth != .none {
+                                Divider()
+                                Toggle("Sync Subscriptions", isOn: Binding(get: { server.syncSubscriptions }, set: { app.library.setSyncSubscriptions(server, $0) }))
+                                Toggle("Sync Read State", isOn: Binding(get: { server.syncRead }, set: { app.library.setSyncRead(server, $0) }))
+                                Button("Sync Now") {
+                                    let id = server.id
+                                    Task { await app.syncer.sync(id) }
+                                }
+                            }
                             Divider()
                             Button("Remove Server…", role: .destructive) {
                                 confirm = .removeServer(server.id, server.name)

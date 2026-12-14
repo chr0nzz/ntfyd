@@ -162,9 +162,21 @@ struct NtfyAccount: Decodable, Sendable, Equatable {
         }
     }
 
+    struct Reservation: Decodable, Sendable, Equatable {
+        var topic: String
+        var everyone: String
+    }
+
     var username: String
     var role: String?
+    var syncTopic: String?
     var subscriptions: [Subscription]?
+    var reservations: [Reservation]?
+
+    enum CodingKeys: String, CodingKey {
+        case username, role, subscriptions, reservations
+        case syncTopic = "sync_topic"
+    }
 }
 
 struct NtfyToken: Decodable, Sendable {

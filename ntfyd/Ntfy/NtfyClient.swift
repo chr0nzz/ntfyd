@@ -136,6 +136,33 @@ enum NtfyClient {
         return try decode(NtfyToken.self, from: await send(request)).token
     }
 
+    static func addSubscription(base: URL, topic: String, displayName: String?, credentials: Credentials) async throws {
+        var fields: [String: Any] = ["base_url": base.absoluteString, "topic": topic]
+        if let displayName, !displayName.isEmpty { fields["display_name"] = displayName }
+        let body = try JSONSerialization.data(withJSONObject: fields)
+        _ = try await send(request(Endpoint.api(base: base, "v1/account/subscription"), method: "POST", credentials: credentials, body: body))
+    }
+
+    static func removeSubscription(base: URL, topic: String, credentials: Credentials) async throws {
+        var request = request(Endpoint.api(base: base, "v1/account/subscription"), method: "DELETE", credentials: credentials)
+        request.setValue(base.absoluteString, forHTTPHeaderField: "X-BaseURL")
+        request.setValue(topic, forHTTPHeaderField: "X-Topic")
+        _ = try await send(request)
+    }
+
+    static func reserve(base: URL, topic: String, everyone: String, credentials: Credentials) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["topic": topic, "everyone": everyone])
+        _ = try await send(request(Endpoint.api(base: base, "v1/account/reservation"), method: "POST", credentials: credentials, body: body))
+    }
+
+    static func unreserve(base: URL, topic: String, credentials: Credentials) async throws {
+        _ = try await send(request(Endpoint.api(base: base, "v1/account/reservation").appending(path: topic), method: "DELETE", credentials: credentials))
+    }
+
+    static func clear(base: URL, topic: String, sequence: String, credentials: Credentials) async throws {
+        _ = try await send(request(Endpoint.topic(base: base, topic).appending(path: sequence).appending(path: "clear"), method: "PUT", credentials: credentials))
+    }
+
     static func poll(base: URL, topic: String, since: String, credentials: Credentials) async throws -> [NtfyEvent] {
         let url = Endpoint.subscribe(base: base, topics: [topic], since: since, poll: true)
         let data = try await send(request(url, credentials: credentials))

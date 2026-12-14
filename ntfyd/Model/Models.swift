@@ -16,6 +16,11 @@ final class Server {
     var username: String
     var order: Int
     var createdAt: Date
+    var syncSubscriptions: Bool = false
+    var syncRead: Bool = false
+    var syncTopic: String = ""
+    var syncError: String = ""
+    var reservationsEnabled: Bool = false
 
     init(name: String, baseURL: String, auth: AuthKind, username: String = "", order: Int = 0) {
         id = UUID()
@@ -52,6 +57,8 @@ final class Topic {
     var mutedUntil: Date?
     var order: Int
     var createdAt: Date
+    var fromAccount: Bool = false
+    var reservation: String = ""
 
     init(serverID: UUID, name: String, displayName: String = "", glyph: String = Topic.defaultGlyph, history: String = "all", order: Int = 0) {
         id = UUID()

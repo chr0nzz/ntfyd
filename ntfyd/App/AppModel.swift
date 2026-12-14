@@ -23,6 +23,7 @@ final class AppModel {
     let hub: ConnectionHub
     let library: Library
     let notifier: Notifier
+    let syncer: AccountSyncer
     var sheet: Sheet?
     @ObservationIgnored var openMain: (() -> Void)?
     @ObservationIgnored var openSettings: (() -> Void)?
@@ -79,7 +80,8 @@ final class AppModel {
         container = AppStore.makeContainer(inMemory: testing)
         hub = ConnectionHub(container: container)
         notifier = Notifier()
-        library = Library(container: container, hub: hub, notifier: notifier)
+        syncer = AccountSyncer(container: container, hub: hub)
+        library = Library(container: container, hub: hub, notifier: notifier, syncer: syncer)
         if !testing {
             notifier.start()
             notifier.onResponse = { [weak self] key, action in
@@ -94,6 +96,16 @@ final class AppModel {
             hub.observeSystem()
             hub.startAll()
             statusMenu = StatusMenu(app: self)
+            hub.onAccountEvent = { [weak self] id in
+                guard let self else { return }
+                Task { await self.syncer.sync(id) }
+            }
+            Task { [weak self] in
+                while !Task.isCancelled {
+                    await self?.syncer.syncAll()
+                    try? await Task.sleep(for: .seconds(900))
+                }
+            }
             let stored = UserDefaults.standard.double(forKey: Self.mutedKey)
             if stored > 0 { setMuted(until: Date(timeIntervalSince1970: stored)) }
         }

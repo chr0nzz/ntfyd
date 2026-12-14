@@ -6,11 +6,17 @@ struct Library {
     let container: ModelContainer
     let hub: ConnectionHub
     var notifier: Notifier?
+    var syncer: AccountSyncer?
 
-    init(container: ModelContainer, hub: ConnectionHub, notifier: Notifier? = nil) {
+    init(container: ModelContainer, hub: ConnectionHub, notifier: Notifier? = nil, syncer: AccountSyncer? = nil) {
         self.container = container
         self.hub = hub
         self.notifier = notifier
+        self.syncer = syncer
+    }
+
+    private func readOnServer(_ messages: [StoredMessage]) {
+        syncer?.markedRead(messages)
     }
 
     private func dismiss(_ messages: [StoredMessage]) {
@@ -31,9 +37,10 @@ struct Library {
     }
 
     @discardableResult
-    func addServer(name: String, base: URL, auth: AuthKind, username: String, secret: String?) throws -> Server {
+    func addServer(name: String, base: URL, auth: AuthKind, username: String, secret: String?, syncSubscriptions: Bool = false) throws -> Server {
         let count = (try? context.fetchCount(FetchDescriptor<Server>())) ?? 0
         let server = Server(name: name, baseURL: base.absoluteString, auth: auth, username: username, order: count)
+        server.syncSubscriptions = syncSubscriptions && auth != .none
         if let secret, auth != .none {
             try Keychain.set(secret, for: server.id)
         }
@@ -66,6 +73,9 @@ struct Library {
         context.insert(topic)
         try context.save()
         hub.restart(serverID)
+        if let syncer {
+            Task { await syncer.subscribed(topic) }
+        }
         return topic
     }
 
@@ -74,6 +84,10 @@ struct Library {
         descriptor.fetchLimit = 1
         guard let topic = try? context.fetch(descriptor).first else { return }
         let serverID = topic.serverID
+        let name = topic.name
+        if let syncer {
+            Task { await syncer.unsubscribed(serverID: serverID, name: name) }
+        }
         notifier?.removeThreads([id])
         try? context.delete(model: StoredMessage.self, where: #Predicate { $0.topicID == id })
         context.delete(topic)
@@ -91,7 +105,10 @@ struct Library {
         guard message.isRead != read else { return }
         message.isRead = read
         try? context.save()
-        if read { dismiss([message]) }
+        if read {
+            dismiss([message])
+            readOnServer([message])
+        }
     }
 
     func toggleRead(_ message: StoredMessage) {
@@ -152,6 +169,7 @@ struct Library {
         }
         try? context.save()
         dismiss(changed)
+        readOnServer(changed)
     }
 
     func publish(topicID: UUID, message: String, title: String? = nil) async throws {
@@ -194,5 +212,23 @@ struct Library {
         let event = try NtfyClient.decode(NtfyEvent.self, from: data)
         if own { hub.expectOwn(id: event.id) }
         return event
+    }
+
+    func setSyncSubscriptions(_ server: Server, _ on: Bool) {
+        server.syncSubscriptions = on && server.auth != .none
+        if !on { server.syncTopic = "" }
+        try? context.save()
+        let id = server.id
+        if let syncer, on {
+            Task { await syncer.sync(id) }
+        } else {
+            hub.restart(id)
+        }
+    }
+
+    func setSyncRead(_ server: Server, _ on: Bool) {
+        server.syncRead = on && server.auth != .none
+        if on { server.syncError = "" }
+        try? context.save()
     }
 }

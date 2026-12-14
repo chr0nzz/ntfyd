@@ -13,6 +13,8 @@ struct SubscribeSheet: View {
     @State private var glyph = Topic.defaultGlyph
     @State private var history = "all"
     @State private var minPriority = 1
+    @State private var reserve = ""
+    @State private var working = false
     @State private var error: String?
 
     static let glyphs = [
@@ -65,6 +67,14 @@ struct SubscribeSheet: View {
                     Text("Last 3 days").tag("3d")
                     Text("None").tag("none")
                 }
+                if let server = servers.first(where: { $0.id == serverID }), server.auth != .none, server.reservationsEnabled {
+                    Picker("Reserve", selection: $reserve) {
+                        Text("Don't reserve").tag("")
+                        ForEach(Reservation.options, id: \.value) { option in
+                            Text(option.title).tag(option.value)
+                        }
+                    }
+                }
                 Picker("Notify for", selection: $minPriority) {
                     ForEach(PriorityLevel.all, id: \.value) { level in
                         Text(level.title).tag(level.value)
@@ -80,10 +90,11 @@ struct SubscribeSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                if working { ProgressView().controlSize(.small) }
                 Button("Subscribe", action: subscribe)
                     .buttonStyle(.glassProminent)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(serverID == nil || name.isEmpty)
+                    .disabled(serverID == nil || name.isEmpty || working)
             }
             .padding(20)
         }
@@ -111,13 +122,26 @@ struct SubscribeSheet: View {
             error = "You are already subscribed to this topic."
             return
         }
-        do {
-            let created = try app.library.addTopic(serverID: serverID, name: topic, displayName: displayName.trimmingCharacters(in: .whitespaces), glyph: glyph, history: history, minPriority: minPriority)
-            dismiss()
-            onSubscribed(created.id)
-            Task { await app.notifier.requestAuthorization() }
-        } catch {
-            self.error = error.localizedDescription
+        error = nil
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                let created = try app.library.addTopic(serverID: serverID, name: topic, displayName: displayName.trimmingCharacters(in: .whitespaces), glyph: glyph, history: history, minPriority: minPriority)
+                if !reserve.isEmpty {
+                    do {
+                        try await app.syncer.reserve(created, everyone: reserve)
+                    } catch {
+                        self.error = "Subscribed, but the reservation failed: \(error.localizedDescription)"
+                        return
+                    }
+                }
+                dismiss()
+                onSubscribed(created.id)
+                await app.notifier.requestAuthorization()
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }
