@@ -9,12 +9,12 @@ struct ServersSettings: View {
     @State private var confirmRemove = false
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             VStack(spacing: 0) {
                 List(selection: $selection) {
                     ForEach(Array(servers.enumerated()), id: \.element.id) { index, server in
                         HStack(spacing: 10) {
-                            ServerAvatar(name: server.name, index: index)
+                            ServerAvatar(name: server.name, index: index, size: 28)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(server.name).fontWeight(.semibold).lineLimit(1)
                                 HStack(spacing: 5) {
@@ -26,24 +26,23 @@ struct ServersSettings: View {
                                 .foregroundStyle(.secondary)
                             }
                         }
-                        .padding(.vertical, 3)
+                        .padding(.vertical, 4)
                         .tag(server.id)
                     }
                 }
-                .listStyle(.sidebar)
-                Divider()
-                HStack(spacing: 0) {
-                    Button("Add Server", systemImage: "plus") { adding = true }
-                    Button("Remove Server", systemImage: "minus") { confirmRemove = true }
-                        .disabled(selection == nil)
-                    Spacer()
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .padding(6)
+                .listStyle(.bordered)
+                .scrollContentBackground(.hidden)
+                .background(.background.secondary)
+                ListButtonBar(
+                    onAdd: { adding = true },
+                    onRemove: { confirmRemove = true },
+                    canRemove: selection != nil
+                )
             }
-            .frame(width: 240)
-            Divider()
+            .clipShape(.rect(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
+            .frame(width: 230)
+            .padding([.leading, .vertical], 20)
             Group {
                 if let server = servers.first(where: { $0.id == selection }), let index = servers.firstIndex(where: { $0.id == selection }) {
                     ServerDetail(server: server, index: index)
@@ -270,5 +269,31 @@ struct SignInSheet: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+struct ListButtonBar: View {
+    var onAdd: () -> Void
+    var onRemove: () -> Void
+    var canRemove: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: onAdd) {
+                Image(systemName: "plus").frame(width: 28, height: 24)
+            }
+            .help("Add Server")
+            Divider().frame(height: 16)
+            Button(action: onRemove) {
+                Image(systemName: "minus").frame(width: 28, height: 24)
+            }
+            .help("Remove Server")
+            .disabled(!canRemove)
+            Spacer()
+        }
+        .buttonStyle(.borderless)
+        .contentShape(.rect)
+        .background(.background.secondary)
+        .overlay(alignment: .top) { Divider() }
     }
 }
