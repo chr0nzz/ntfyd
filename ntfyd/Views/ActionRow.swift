@@ -100,4 +100,9 @@ enum Prefs {
     static let allowHttpActions = "allowHttpActions"
     static let menuBarCount = "menuBarCount"
     static let banners = "banners"
+    static let keepMessages = "keepMessages"
+    static let defaultHistory = "defaultHistory"
+    static let theme = "theme"
+    static let previewLines = "previewLines"
+    static let hotKey = "hotKey"
 }

@@ -163,6 +163,10 @@ enum NtfyClient {
         _ = try await send(request(Endpoint.topic(base: base, topic).appending(path: sequence).appending(path: "clear"), method: "PUT", credentials: credentials))
     }
 
+    static func revokeToken(base: URL, token: String) async throws {
+        _ = try await send(request(Endpoint.api(base: base, "v1/account/token"), method: "DELETE", credentials: .token(token)))
+    }
+
     static func poll(base: URL, topic: String, since: String, credentials: Credentials) async throws -> [NtfyEvent] {
         let url = Endpoint.subscribe(base: base, topics: [topic], since: since, poll: true)
         let data = try await send(request(url, credentials: credentials))

@@ -1,86 +1,154 @@
+import SwiftData
 import SwiftUI
 
 struct SettingsView: View {
+    @AppStorage("settingsTab") private var tab = "general"
+
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") {
+        TabView(selection: $tab) {
+            Tab("General", systemImage: "gearshape", value: "general") {
                 GeneralSettings()
             }
-            Tab("Notifications", systemImage: "bell.badge") {
+            Tab("Notifications", systemImage: "bell.badge", value: "notifications") {
                 NotificationSettings()
             }
-            Tab("Servers", systemImage: "server.rack") {
-                Pending(title: "Servers")
+            Tab("Servers", systemImage: "server.rack", value: "servers") {
+                ServersSettings()
             }
-            Tab("Appearance", systemImage: "paintpalette") {
-                Pending(title: "Appearance")
+            Tab("Appearance", systemImage: "paintpalette", value: "appearance") {
+                AppearanceSettings()
             }
-            Tab("Advanced", systemImage: "slider.horizontal.3") {
+            Tab("Advanced", systemImage: "slider.horizontal.3", value: "advanced") {
                 AdvancedSettings()
             }
         }
-        .frame(width: 560)
+        .frame(width: tab == "servers" ? 760 : 560)
     }
 }
 
 private struct GeneralSettings: View {
+    @Environment(AppModel.self) private var app
     @AppStorage(DockPolicy.key) private var showInDock = false
     @AppStorage(Prefs.menuBarCount) private var menuBarCount = true
+    @AppStorage(Prefs.hotKey) private var hotKey = true
+    @AppStorage(Prefs.keepMessages) private var keepMessages = ConnectionHub.keepDefault
+    @AppStorage(Prefs.defaultHistory) private var defaultHistory = "all"
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
 
     var body: some View {
         Form {
-            Toggle("Launch at login", isOn: $launchAtLogin)
-                .onChange(of: launchAtLogin) { _, enabled in
-                    do {
-                        try LoginItem.set(enabled)
-                        loginError = nil
-                    } catch {
-                        loginError = error.localizedDescription
-                        launchAtLogin = LoginItem.isEnabled
+            Section {
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, enabled in
+                        do {
+                            try LoginItem.set(enabled)
+                            loginError = nil
+                        } catch {
+                            loginError = error.localizedDescription
+                            launchAtLogin = LoginItem.isEnabled
+                        }
+                    }
+                if let loginError {
+                    Text(loginError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                Toggle(isOn: $showInDock) {
+                    Text("Show in Dock")
+                    Text("When off, ntfyd lives in the menu bar only.")
+                }
+                .onChange(of: showInDock) { _, _ in
+                    DockPolicy.apply()
+                }
+                Toggle("Show unread count in menu bar", isOn: $menuBarCount)
+                Toggle(isOn: $hotKey) {
+                    Text("Open inbox with ⌥⌘N")
+                    Text("Works from any app.")
+                }
+                .onChange(of: hotKey) { _, _ in app.updateHotKey() }
+            }
+            Section {
+                Picker("Keep messages", selection: $keepMessages) {
+                    ForEach([100, 250, 500, 1000, 5000], id: \.self) { count in
+                        Text("\(count) per topic").tag(count)
                     }
                 }
-            if let loginError {
-                Text(loginError)
+                Picker("History for new topics", selection: $defaultHistory) {
+                    Text("All").tag("all")
+                    Text("Last 12 hours").tag("12h")
+                    Text("Last 3 days").tag("3d")
+                    Text("None").tag("none")
+                }
+            } footer: {
+                Text("Saved messages are always kept.")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.secondary)
             }
-            Toggle(isOn: $showInDock) {
-                Text("Show in Dock")
-                Text("When off, ntfyd lives in the menu bar only.")
-            }
-            .onChange(of: showInDock) { _, _ in
-                DockPolicy.apply()
-            }
-            Toggle("Show unread count in menu bar", isOn: $menuBarCount)
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-private struct Pending: View {
-    let title: String
+private struct AppearanceSettings: View {
+    @AppStorage(Prefs.theme) private var theme = Theme.system.rawValue
+    @AppStorage(Prefs.previewLines) private var previewLines = 2
 
     var body: some View {
-        ContentUnavailableView(title, systemImage: "hammer", description: Text("Not built yet."))
-            .frame(height: 240)
+        Form {
+            Picker("Appearance", selection: $theme) {
+                ForEach(Theme.allCases) { option in
+                    Text(option.title).tag(option.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: theme) { _, value in Theme.apply(value) }
+            LabeledContent("Accent") {
+                Text("Follows the accent color in System Settings. Graphite when set to Multicolor.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            Picker("Message preview", selection: $previewLines) {
+                Text("1 line").tag(1)
+                Text("2 lines").tag(2)
+                Text("3 lines").tag(3)
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 private struct AdvancedSettings: View {
+    @Environment(AppModel.self) private var app
     @AppStorage(Prefs.allowHttpActions) private var allowHttp = false
+    @State private var confirmClear = false
 
     var body: some View {
         Form {
-            Toggle(isOn: $allowHttp) {
-                Text("Run http actions")
-                Text("Lets publishers send requests from this Mac when you click their buttons.")
+            Section {
+                Toggle(isOn: $allowHttp) {
+                    Text("Run http actions")
+                    Text("Lets publishers send requests from this Mac when you click their buttons.")
+                }
+            }
+            Section {
+                LabeledContent("Connections") {
+                    Button("Reconnect All") { app.hub.restartAll() }
+                }
+                LabeledContent("Messages") {
+                    Button("Clear All Messages…", role: .destructive) { confirmClear = true }
+                }
             }
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
+        .confirmationDialog("Clear all messages?", isPresented: $confirmClear) {
+            Button("Clear All Messages", role: .destructive) { app.library.clearEverything() }
+        } message: {
+            Text("Messages, including saved ones, are removed from this Mac. Servers and topics stay.")
+        }
     }
 }
 

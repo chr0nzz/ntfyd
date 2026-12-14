@@ -248,7 +248,7 @@ final class ConnectionHub {
     }
 
     private func save(pruning topicID: UUID) {
-        let keep = UserDefaults.standard.object(forKey: "keepMessages") as? Int ?? Self.keepDefault
+        let keep = UserDefaults.standard.object(forKey: Prefs.keepMessages) as? Int ?? Self.keepDefault
         Ingest.prune(topicID: topicID, keep: keep, in: context)
         try? context.save()
     }

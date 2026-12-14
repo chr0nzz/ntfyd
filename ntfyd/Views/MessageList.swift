@@ -125,6 +125,7 @@ struct MessageMenu: View {
 struct MessageRow: View {
     let message: StoredMessage
     let topic: Topic?
+    @AppStorage(Prefs.previewLines) private var previewLines = 2
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -148,7 +149,7 @@ struct MessageRow: View {
                     Text(message.body)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(previewLines)
                 }
                 HStack(spacing: 6) {
                     PriorityPill(priority: message.priority)

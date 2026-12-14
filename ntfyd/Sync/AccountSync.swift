@@ -123,6 +123,7 @@ final class AccountSyncer {
                 server.reservationsEnabled = config.enableReservations == true
             }
             let account = try await NtfyClient.account(base: base, credentials: credentials)
+            server.role = account.role ?? ""
             server.syncTopic = server.syncSubscriptions ? (account.syncTopic ?? "") : ""
             let current = topics(id)
             let plan = AccountSync.plan(

@@ -11,7 +11,7 @@ struct SubscribeSheet: View {
     @State private var name = ""
     @State private var displayName = ""
     @State private var glyph = Topic.defaultGlyph
-    @State private var history = "all"
+    @State private var history = UserDefaults.standard.string(forKey: Prefs.defaultHistory) ?? "all"
     @State private var minPriority = 1
     @State private var reserve = ""
     @State private var working = false

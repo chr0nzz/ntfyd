@@ -21,6 +21,8 @@ final class Server {
     var syncTopic: String = ""
     var syncError: String = ""
     var reservationsEnabled: Bool = false
+    var issuedToken: Bool = false
+    var role: String = ""
 
     init(name: String, baseURL: String, auth: AuthKind, username: String = "", order: Int = 0) {
         id = UUID()

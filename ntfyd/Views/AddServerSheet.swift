@@ -116,6 +116,8 @@ struct AddServerSheet: View {
                     secret: result.secret,
                     syncSubscriptions: importSubscriptions
                 )
+                server.role = result.role
+                server.issuedToken = result.issued
                 await app.syncer.sync(server.id)
                 let serverID = server.id
                 let imported = (try? app.container.mainContext.fetchCount(FetchDescriptor<Topic>(predicate: #Predicate { $0.serverID == serverID }))) ?? 0

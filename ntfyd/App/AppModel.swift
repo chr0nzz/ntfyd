@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftData
 import UserNotifications
@@ -28,6 +29,22 @@ final class AppModel {
     @ObservationIgnored var openMain: (() -> Void)?
     @ObservationIgnored var openSettings: (() -> Void)?
     @ObservationIgnored private var statusMenu: StatusMenu?
+    @ObservationIgnored private var hotKey: HotKey?
+
+    func updateHotKey() {
+        let enabled = UserDefaults.standard.object(forKey: Prefs.hotKey) as? Bool ?? true
+        if enabled {
+            if hotKey == nil {
+                hotKey = HotKey { [weak self] in
+                    self?.openMain?()
+                    DockPolicy.bringForward()
+                }
+            }
+            hotKey?.register()
+        } else {
+            hotKey?.unregister()
+        }
+    }
     var route: Route?
     private(set) var mutedUntil: Date?
     @ObservationIgnored private var unmuteTask: Task<Void, Never>?
@@ -96,6 +113,8 @@ final class AppModel {
             hub.observeSystem()
             hub.startAll()
             statusMenu = StatusMenu(app: self)
+            updateHotKey()
+            Theme.apply(UserDefaults.standard.string(forKey: Prefs.theme))
             hub.onAccountEvent = { [weak self] id in
                 guard let self else { return }
                 Task { await self.syncer.sync(id) }

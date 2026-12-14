@@ -231,4 +231,54 @@ struct Library {
         if on { server.syncError = "" }
         try? context.save()
     }
+
+    func rename(_ server: Server, _ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        server.name = trimmed
+        try? context.save()
+    }
+
+    func signIn(_ server: Server, _ result: ServerProbe.Result) throws {
+        if let secret = result.secret, result.auth != .none {
+            try Keychain.set(secret, for: server.id)
+        } else {
+            Keychain.delete(server.id)
+        }
+        server.auth = result.auth
+        server.username = result.username
+        server.role = result.role
+        server.issuedToken = result.issued
+        server.syncError = ""
+        try context.save()
+        hub.restart(server.id)
+    }
+
+    func signOut(_ server: Server) async {
+        if server.auth == .token, server.issuedToken, let token = Keychain.get(server.id), let base = try? Endpoint.server(server.baseURL) {
+            try? await NtfyClient.revokeToken(base: base, token: token)
+        }
+        Keychain.delete(server.id)
+        server.auth = .none
+        server.username = ""
+        server.role = ""
+        server.issuedToken = false
+        server.syncSubscriptions = false
+        server.syncRead = false
+        server.syncTopic = ""
+        server.syncError = ""
+        try? context.save()
+        hub.restart(server.id)
+    }
+
+    func clearEverything() {
+        let all = (try? context.fetch(FetchDescriptor<StoredMessage>(predicate: #Predicate { !$0.isHidden }))) ?? []
+        for message in all {
+            message.isHidden = true
+            message.isRead = true
+            message.isSaved = false
+        }
+        try? context.save()
+        notifier?.removeThreads(Set(all.map(\.topicID)))
+    }
 }

@@ -6,6 +6,8 @@ struct ServerProbe: Sendable {
         var username: String
         var secret: String?
         var account: String?
+        var role: String = ""
+        var issued = false
     }
 
     var base: URL
@@ -31,17 +33,17 @@ struct ServerProbe: Sendable {
             do {
                 let token = try await NtfyClient.issueToken(base: base, username: username, password: password, label: label)
                 let account = try? await NtfyClient.account(base: base, credentials: .token(token))
-                return Result(auth: .token, username: username, secret: token, account: account?.username ?? username)
+                return Result(auth: .token, username: username, secret: token, account: account?.username ?? username, role: account?.role ?? "", issued: true)
             } catch let error as ClientError where error.statusCode == 401 {
                 throw ProbeError.wrongPassword
             } catch let error as ClientError where error.statusCode != nil {
                 let account = try await NtfyClient.account(base: base, credentials: .basic(username: username, password: password))
-                return Result(auth: .basic, username: username, secret: password, account: account.username)
+                return Result(auth: .basic, username: username, secret: password, account: account.username, role: account.role ?? "")
             }
         case .token:
             do {
                 let account = try await NtfyClient.account(base: base, credentials: .token(token))
-                return Result(auth: .token, username: account.username, secret: token, account: account.username)
+                return Result(auth: .token, username: account.username, secret: token, account: account.username, role: account.role ?? "")
             } catch let error as ClientError where error.statusCode == 401 {
                 throw ProbeError.tokenRejected
             }
