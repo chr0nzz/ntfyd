@@ -278,4 +278,88 @@ struct LiveTests {
             try context.fetch(FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == topicID })).contains { $0.messageID == sent.id && $0.isRead }
         })
     }
+
+    @Test(.enabled(if: !LiveEnv.user.isEmpty)) func accountSyncRoundTrip() async throws {
+        let base = Self.server!
+        let container = AppStore.makeContainer(inMemory: true)
+        let hub = ConnectionHub(container: container)
+        let syncer = AccountSyncer(container: container, hub: hub)
+        let library = Library(container: container, hub: hub, syncer: syncer)
+        hub.onAccountEvent = { id in Task { await syncer.sync(id) } }
+        let result = try await ServerProbe(base: base, auth: .basic, username: Self.user, password: Self.password, token: "", label: "ntfyd tests").run()
+        let credentials = Credentials.token(result.secret ?? "")
+        let context = container.mainContext
+        func remote() async throws -> NtfyAccount { try await NtfyClient.account(base: base, credentials: credentials) }
+        func names(_ serverID: UUID) throws -> [String] {
+            try context.fetch(FetchDescriptor<Topic>(predicate: #Predicate { $0.serverID == serverID })).map(\.name)
+        }
+        for stale in (try await remote().subscriptions ?? []) where stale.topic.hasPrefix("ntfyd-test-") {
+            try await NtfyClient.removeSubscription(base: base, topic: stale.topic, credentials: credentials)
+        }
+
+        let first = Self.randomTopic()
+        try await NtfyClient.addSubscription(base: base, topic: first, displayName: "Remote One", credentials: credentials)
+        let server = try library.addServer(name: "live", base: base, auth: result.auth, username: result.username, secret: result.secret, syncSubscriptions: true)
+        let serverID = server.id
+        defer { hub.stopAll(); library.removeServer(serverID) }
+        await syncer.sync(serverID)
+        #expect(server.syncError == "")
+        #expect(server.reservationsEnabled)
+        #expect(!server.syncTopic.isEmpty)
+        let imported = try #require(try context.fetch(FetchDescriptor<Topic>(predicate: #Predicate { $0.serverID == serverID })).first { $0.name == first })
+        #expect(imported.displayName == "Remote One")
+        #expect(imported.fromAccount)
+
+        let local = try library.addTopic(serverID: serverID, name: Self.randomTopic(), displayName: "Local", glyph: Topic.defaultGlyph, history: "none")
+        let localName = local.name
+        var pushed = false
+        for _ in 0..<30 where !pushed {
+            pushed = try await remote().subscriptions?.contains { $0.topic == localName } ?? false
+            if !pushed { try await Task.sleep(for: .milliseconds(300)) }
+        }
+        #expect(pushed)
+
+        #expect(try await waitFor { hub.state(for: serverID).isConnected })
+        let third = Self.randomTopic()
+        try await NtfyClient.addSubscription(base: base, topic: third, displayName: nil, credentials: credentials)
+        #expect(try await waitFor { try names(serverID).contains(third) })
+        try await NtfyClient.removeSubscription(base: base, topic: first, credentials: credentials)
+        #expect(try await waitFor { try !names(serverID).contains(first) })
+
+        library.removeTopic(local.id)
+        var removed = false
+        for _ in 0..<30 where !removed {
+            removed = try await !(remote().subscriptions?.contains { $0.topic == localName } ?? false)
+            if !removed { try await Task.sleep(for: .milliseconds(300)) }
+        }
+        #expect(removed)
+
+        let thirdTopic = try #require(try context.fetch(FetchDescriptor<Topic>(predicate: #Predicate { $0.serverID == serverID })).first { $0.name == third })
+        try await syncer.reserve(thirdTopic, everyone: "deny-all")
+        #expect(try await remote().reservations?.contains { $0.topic == third && $0.everyone == "deny-all" } == true)
+        #expect(thirdTopic.reservation == "deny-all")
+
+        library.setSyncRead(server, true)
+        #expect(try await waitFor { hub.state(for: serverID).isConnected })
+        let thirdID = thirdTopic.id
+        _ = try await NtfyClient.publish(base: base, topic: third, message: "read me elsewhere", credentials: credentials)
+        #expect(try await waitFor {
+            try context.fetch(FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == thirdID })).contains { $0.body == "read me elsewhere" && !$0.isRead }
+        })
+        let message = try #require(try context.fetch(FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == thirdID })).first { $0.body == "read me elsewhere" })
+        let sequence = message.sequenceID
+        library.setRead(message, true)
+        var cleared = false
+        for _ in 0..<30 where !cleared {
+            let events = try await NtfyClient.poll(base: base, topic: third, since: "all", credentials: credentials)
+            cleared = events.contains { $0.event == .messageClear && $0.sequence == sequence }
+            if !cleared { try await Task.sleep(for: .milliseconds(300)) }
+        }
+        #expect(cleared)
+        #expect(server.syncError == "")
+
+        try await syncer.reserve(thirdTopic, everyone: nil)
+        #expect(try await remote().reservations?.contains { $0.topic == third } != true)
+        try await NtfyClient.removeSubscription(base: base, topic: third, credentials: credentials)
+    }
 }
