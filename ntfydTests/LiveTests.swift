@@ -362,4 +362,28 @@ struct LiveTests {
         #expect(try await remote().reservations?.contains { $0.topic == third } != true)
         try await NtfyClient.removeSubscription(base: base, topic: third, credentials: credentials)
     }
+
+    @Test(.enabled(if: !LiveEnv.user.isEmpty)) func signOutRevokesOnlyIssuedTokens() async throws {
+        let base = Self.server!
+        let container = AppStore.makeContainer(inMemory: true)
+        let library = Library(container: container, hub: ConnectionHub(container: container))
+        let issued = try await ServerProbe(base: base, auth: .basic, username: Self.user, password: Self.password, token: "", label: "ntfyd tests").run()
+        #expect(issued.issued)
+        let server = try library.addServer(name: "live", base: base, auth: issued.auth, username: issued.username, secret: issued.secret)
+        server.issuedToken = issued.issued
+        defer { library.removeServer(server.id) }
+        let issuedToken = try #require(issued.secret)
+        _ = try await NtfyClient.account(base: base, credentials: .token(issuedToken))
+        await library.signOut(server)
+        await #expect(throws: ClientError.self) { try await NtfyClient.account(base: base, credentials: .token(issuedToken)) }
+
+        let pasted = try await NtfyClient.issueToken(base: base, username: Self.user, password: Self.password, label: "pasted by hand")
+        let manual = try await ServerProbe(base: base, auth: .token, username: "", password: "", token: pasted, label: "").run()
+        #expect(!manual.issued)
+        try library.signIn(server, manual)
+        await library.signOut(server)
+        let account = try await NtfyClient.account(base: base, credentials: .token(pasted))
+        #expect(account.username == Self.user)
+        try await NtfyClient.revokeToken(base: base, token: pasted)
+    }
 }
