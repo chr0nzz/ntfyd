@@ -108,4 +108,51 @@ struct LiveTests {
         #expect(try stored().count == count)
         hub.stopAll()
     }
+
+    private func credentials(base: URL) async throws -> Credentials {
+        guard !Self.user.isEmpty else { return .none }
+        let result = try await ServerProbe(base: base, auth: .basic, username: Self.user, password: Self.password, token: "", label: "ntfyd tests").run()
+        return result.secret.map(Credentials.token) ?? .none
+    }
+
+    @Test func httpActionPublishes() async throws {
+        let base = Self.server!
+        let credentials = try await credentials(base: base)
+        let name = Self.randomTopic()
+        var headers = ["Title": "From action"]
+        if let authorization = credentials.authorization { headers["Authorization"] = authorization }
+        let action = NtfyAction(action: "http", label: "Send", url: Endpoint.topic(base: base, name).absoluteString, method: nil, headers: headers, body: "action body", value: nil, clear: true)
+        try await ActionRunner.run(action)
+        var found = false
+        for _ in 0..<20 where !found {
+            let events = try await NtfyClient.poll(base: base, topic: name, since: "all", credentials: credentials)
+            found = events.contains { $0.message == "action body" && $0.title == "From action" }
+            if !found { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        #expect(found)
+    }
+
+    @Test func attachmentRoundTrip() async throws {
+        let base = Self.server!
+        let credentials = try await credentials(base: base)
+        let name = Self.randomTopic()
+        let payload = Data((0..<4096).map { UInt8($0 % 251) })
+        var upload = NtfyClient.request(Endpoint.topic(base: base, name), method: "PUT", credentials: credentials)
+        upload.setValue("../report final.bin", forHTTPHeaderField: "Filename")
+        upload.httpBody = payload
+        let event = try NtfyClient.decode(NtfyEvent.self, from: await NtfyClient.send(upload))
+        let attachment = try #require(event.attachment)
+        #expect(attachment.size == payload.count)
+        let url = try #require(SafeURL.web(attachment.url))
+        #expect(try await AttachmentLoader.data(url) == payload)
+        await #expect(throws: ClientError.self) { try await AttachmentLoader.data(url, limit: 100) }
+        let dir = FileManager.default.temporaryDirectory.appending(path: "ntfyd-live-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = try await AttachmentLoader.save(attachment, to: dir)
+        let second = try await AttachmentLoader.save(attachment, to: dir)
+        #expect(first.deletingLastPathComponent().standardizedFileURL == dir.standardizedFileURL)
+        #expect(first.lastPathComponent != second.lastPathComponent)
+        #expect(try Data(contentsOf: second) == payload)
+    }
 }
