@@ -18,8 +18,8 @@ struct MenuBarLabel: View {
         }
         .accessibilityLabel(unread.isEmpty ? "ntfyd" : "ntfyd, \(unread.count) unread")
         .onAppear {
-            app.openMain = { openWindow(id: WindowID.main) }
-            app.openSettings = { openSettings() }
+            app.openMain = { DockPolicy.present(.main) { openWindow(id: WindowID.main) } }
+            app.openSettings = { DockPolicy.present(.settings) { openSettings() } }
         }
     }
 }
@@ -365,9 +365,7 @@ struct MenuBarContent: View {
     private var footer: some View {
         HStack(spacing: 4) {
             Button("Open ntfyd", systemImage: "macwindow") { open(.window(nil)) }
-            SettingsLink {
-                Label("Settings", systemImage: "gearshape")
-            }
+            Button("Settings", systemImage: "gearshape") { app.openSettings?() }
             Button("Quit", systemImage: "power") {
                 NSApp.terminate(nil)
             }
@@ -385,8 +383,11 @@ struct MenuBarContent: View {
         case .addServer:
             app.sheet = .addServer
         }
-        openWindow(id: WindowID.main)
-        DockPolicy.bringForward()
+        if let openMain = app.openMain {
+            openMain()
+        } else {
+            DockPolicy.present(.main) { openWindow(id: WindowID.main) }
+        }
     }
 }
 
