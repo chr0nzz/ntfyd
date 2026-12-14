@@ -1,5 +1,6 @@
 import argparse
 import email.utils
+import html
 import re
 import sys
 import time
@@ -13,6 +14,25 @@ def q(tag):
     return f"{{{SPARKLE}}}{tag}"
 
 
+def inline(text):
+    text = html.escape(text, quote=False)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+    return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', text)
+
+
+def notes_html(markdown):
+    out = []
+    for block in re.split(r"\n\s*\n", markdown.strip()):
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        if all(line.startswith("- ") for line in lines):
+            items = "".join(f"<li>{inline(line[2:])}</li>" for line in lines)
+            out.append(f"<ul>{items}</ul>")
+        else:
+            out.append(f"<p>{inline(' '.join(lines))}</p>")
+    return "".join(out)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--appcast", required=True)
@@ -21,7 +41,7 @@ def main():
     p.add_argument("--url", required=True)
     p.add_argument("--signature", required=True)
     p.add_argument("--minimum-system", default="26.0")
-    p.add_argument("--notes", default="https://ntfyd.xyzlab.dev/reference/changelog")
+    p.add_argument("--notes-file", required=True)
     a = p.parse_args()
 
     m = re.search(r'sparkle:edSignature="([^"]+)"\s+length="(\d+)"', a.signature)
@@ -41,7 +61,7 @@ def main():
     ET.SubElement(item, q("version")).text = a.build
     ET.SubElement(item, q("shortVersionString")).text = a.version
     ET.SubElement(item, q("minimumSystemVersion")).text = a.minimum_system
-    ET.SubElement(item, q("releaseNotesLink")).text = a.notes
+    ET.SubElement(item, "description").text = notes_html(open(a.notes_file, encoding="utf-8").read())
     ET.SubElement(item, "enclosure", {"url": a.url, "length": length, "type": "application/octet-stream", q("edSignature"): signature})
 
     first = next((i for i, child in enumerate(channel) if child.tag == "item"), len(channel))
