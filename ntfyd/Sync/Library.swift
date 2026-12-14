@@ -111,6 +111,14 @@ struct Library {
         dismiss([message])
     }
 
+    func unreadCount() -> Int {
+        (try? context.fetchCount(FetchDescriptor<StoredMessage>(predicate: #Predicate { !$0.isRead && !$0.isHidden }))) ?? 0
+    }
+
+    func markEverythingRead() {
+        markAllRead((try? context.fetch(FetchDescriptor<StoredMessage>(predicate: #Predicate { !$0.isRead && !$0.isHidden }))) ?? [])
+    }
+
     func markAllRead(topicID: UUID) {
         let descriptor = FetchDescriptor<StoredMessage>(predicate: #Predicate { $0.topicID == topicID && !$0.isRead })
         markAllRead((try? context.fetch(descriptor)) ?? [])

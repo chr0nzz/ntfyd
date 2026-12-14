@@ -23,6 +23,8 @@ final class AppModel {
     let notifier: Notifier
     var sheet: Sheet?
     @ObservationIgnored var openMain: (() -> Void)?
+    @ObservationIgnored var openSettings: (() -> Void)?
+    @ObservationIgnored private var statusMenu: StatusMenu?
     var route: Route?
     private(set) var mutedUntil: Date?
     @ObservationIgnored private var unmuteTask: Task<Void, Never>?
@@ -89,6 +91,7 @@ final class AppModel {
             }
             hub.observeSystem()
             hub.startAll()
+            statusMenu = StatusMenu(app: self)
             let stored = UserDefaults.standard.double(forKey: Self.mutedKey)
             if stored > 0 { setMuted(until: Date(timeIntervalSince1970: stored)) }
         }

@@ -4,6 +4,7 @@ import SwiftUI
 struct MenuBarLabel: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @AppStorage(Prefs.menuBarCount) private var showCount = true
     @Query(filter: #Predicate<StoredMessage> { !$0.isRead && !$0.isHidden }) private var unread: [StoredMessage]
 
@@ -18,6 +19,7 @@ struct MenuBarLabel: View {
         .accessibilityLabel(unread.isEmpty ? "ntfyd" : "ntfyd, \(unread.count) unread")
         .onAppear {
             app.openMain = { openWindow(id: WindowID.main) }
+            app.openSettings = { openSettings() }
         }
     }
 }

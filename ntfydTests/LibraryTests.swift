@@ -60,4 +60,12 @@ struct LibraryTests {
         #expect(all.filter { $0.topicID == topic.id }.allSatisfy { $0.isHidden })
         #expect(all.first { $0.topicID == other.id }?.isHidden == false)
     }
+
+    @Test func markEverythingRead() {
+        add("a", 100)
+        add("b", 101)
+        #expect(library.unreadCount() == 2)
+        library.markEverythingRead()
+        #expect(library.unreadCount() == 0)
+    }
 }
