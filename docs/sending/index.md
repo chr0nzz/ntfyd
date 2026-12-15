@@ -5,7 +5,7 @@ description: Publish to any topic from your Mac.
 
 # Sending
 
-<Shot src="/shots/compose.webp" alt="The New Message sheet" />
+<Shot src="/shots/compose.webp" dark="/shots/compose-dark.webp" alt="The New Message sheet" />
 
 Open **New Message** with <kbd>⌘</kbd><kbd>N</kbd>, the pencil in the toolbar, or the pencil in the menu bar. Send with <kbd>⌘</kbd><kbd>Return</kbd>.
 

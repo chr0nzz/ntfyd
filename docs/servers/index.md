@@ -5,7 +5,7 @@ description: ntfy.sh, your own server, and how ntfyd signs in.
 
 # Servers and logins
 
-<Shot src="/shots/settings-servers.webp" alt="Settings with a server, its address and connection status" />
+<Shot src="/shots/settings-servers.webp" dark="/shots/settings-servers-dark.webp" alt="Settings with a server, its address and connection status" />
 
 ## Add a server
 

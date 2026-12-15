@@ -5,7 +5,7 @@ description: How messages show up as banners, and how to quiet them.
 
 # Notifications
 
-<Shot src="/shots/main-ci.webp" alt="A failed build alert with a code block and Open job and Retry buttons" />
+<Shot src="/shots/main-ci.webp" dark="/shots/main-ci-dark.webp" alt="A failed build alert with a code block and Open job and Retry buttons" />
 
 ## Banners
 

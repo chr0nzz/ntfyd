@@ -6,8 +6,8 @@ description: Your topics and latest messages, one click away.
 # Menu bar
 
 <div class="pair">
-  <Shot src="/shots/pop-grid.webp" alt="The popover with topics as a grid" kind="popover" />
-  <Shot src="/shots/pop-rail-dark.webp" alt="The popover with topics as a rail, in dark" kind="popover" />
+  <Shot src="/shots/pop-grid.webp" dark="/shots/pop-grid-dark.webp" alt="The popover with topics as a grid" kind="popover" />
+  <Shot src="/shots/pop-rail.webp" dark="/shots/pop-rail-dark.webp" alt="The popover with topics as a rail" kind="popover" />
 </div>
 
 The speech bubble shows your unread count. It changes to a crossed out bubble while ntfyd is muted. Hide the count in **Settings › General**.

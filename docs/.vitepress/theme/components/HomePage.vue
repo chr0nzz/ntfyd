@@ -29,15 +29,15 @@ const github = 'https://github.com/chr0nzz/ntfyd/releases/latest'
           <a class="more" href="/menu-bar/">The menu bar</a>
         </div>
         <div class="pair">
-          <Shot src="/shots/pop-grid.webp" alt="The menu bar popover with topics as a grid" kind="popover" />
-          <Shot src="/shots/pop-rail-dark.webp" alt="The menu bar popover with topics as a rail, in dark" kind="popover" />
+          <Shot src="/shots/pop-grid.webp" dark="/shots/pop-grid-dark.webp" alt="The menu bar popover with topics as a grid" kind="popover" />
+          <Shot src="/shots/pop-rail.webp" dark="/shots/pop-rail-dark.webp" alt="The menu bar popover with topics as a rail" kind="popover" />
         </div>
       </div>
     </section>
 
     <section class="band">
       <div class="split rev">
-        <Shot src="/shots/main-ci.webp" alt="A failed build alert with a code block and Open job and Retry buttons" />
+        <Shot src="/shots/main-ci.webp" dark="/shots/main-ci-dark.webp" alt="A failed build alert with a code block and Open job and Retry buttons" />
         <div class="copy">
           <div class="kicker">Notifications</div>
           <h2>The whole message,<br><span>not just a banner.</span></h2>
@@ -55,13 +55,13 @@ const github = 'https://github.com/chr0nzz/ntfyd/releases/latest'
           <p>Title, priority, tags, a link, an attachment and up to 3 action buttons. Schedule it for later, or copy it as a curl command.</p>
           <a class="more" href="/sending/">Sending</a>
         </div>
-        <Shot src="/shots/compose.webp" alt="The New Message sheet with a title, message, priority and tags" />
+        <Shot src="/shots/compose.webp" dark="/shots/compose-dark.webp" alt="The New Message sheet with a title, message, priority and tags" />
       </div>
     </section>
 
     <section class="band">
       <div class="split rev">
-        <Shot src="/shots/settings-servers.webp" alt="Settings with a homelab server, its address and connection status" />
+        <Shot src="/shots/settings-servers.webp" dark="/shots/settings-servers-dark.webp" alt="Settings with a homelab server, its address and connection status" />
         <div class="copy">
           <div class="kicker">Servers</div>
           <h2>ntfy.sh or<br><span>your own server.</span></h2>
