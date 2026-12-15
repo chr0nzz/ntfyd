@@ -8,8 +8,8 @@ export default defineConfig({
 
   head: [
     ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
-    ['meta', { name: 'theme-color', content: '#f4f5f8', media: '(prefers-color-scheme: light)' }],
-    ['meta', { name: 'theme-color', content: '#0d0f14', media: '(prefers-color-scheme: dark)' }],
+    ['meta', { name: 'theme-color', content: '#f2f1ee', media: '(prefers-color-scheme: light)' }],
+    ['meta', { name: 'theme-color', content: '#0f1013', media: '(prefers-color-scheme: dark)' }],
     ['meta', { property: 'og:image', content: 'https://ntfyd.xyzlab.dev/og.png' }],
   ],
 
@@ -17,11 +17,6 @@ export default defineConfig({
     logo: '/icon.svg',
     siteTitle: 'ntfyd',
 
-    nav: [
-      { text: 'Docs', link: '/start/', activeMatch: '^/(start|notifications|menu-bar|sending|servers|settings|reference)/' },
-      { text: 'Privacy', link: '/privacy' },
-      { text: 'Download', link: '/download' },
-    ],
 
     sidebar: [
       {
