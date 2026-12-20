@@ -45,6 +45,7 @@ targets:
       path: ntfyd/Info.plist
       properties:
         CFBundleDisplayName: ntfyd
+        LSUIElement: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -84,6 +85,7 @@ targets:
       path: ntfyd/Info-Direct.plist
       properties:
         CFBundleDisplayName: ntfyd
+        LSUIElement: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.utilities

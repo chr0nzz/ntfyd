@@ -14,7 +14,29 @@ enum DockPolicy {
     }
 
     static func apply() {
-        NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+        let policy: NSApplication.ActivationPolicy = showInDock ? .regular : .accessory
+        if NSApp.activationPolicy() != policy {
+            NSApp.setActivationPolicy(policy)
+        }
+    }
+
+    static func watch() {
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didBecomeMainNotification,
+            NSWindow.willCloseNotification,
+            NSApplication.didBecomeActiveNotification,
+            NSApplication.didResignActiveNotification,
+        ]
+        for name in names {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    apply()
+                    Task { @MainActor in apply() }
+                }
+            }
+        }
     }
 
     static func bringForward() {
