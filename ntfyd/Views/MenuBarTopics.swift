@@ -193,6 +193,44 @@ struct TopicRail: View {
     }
 }
 
+struct RailHover {
+    let title: String
+    let anchor: Anchor<CGRect>
+}
+
+struct RailHoverKey: PreferenceKey {
+    static let defaultValue: RailHover? = nil
+
+    static func reduce(value: inout RailHover?, nextValue: () -> RailHover?) {
+        value = value ?? nextValue()
+    }
+}
+
+struct RailHoverLabel: ViewModifier {
+    func body(content: Content) -> some View {
+        content.overlayPreferenceValue(RailHoverKey.self) { hover in
+            GeometryReader { proxy in
+                if let hover {
+                    let rect = proxy[hover.anchor]
+                    Text(hover.title)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(.regularMaterial, in: .rect(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.separator, lineWidth: 0.5))
+                        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                        .frame(height: rect.height)
+                        .offset(x: rect.maxX + 8, y: rect.minY)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+    }
+}
+
 private struct RailItem: View {
     let title: String
     let symbol: String?
@@ -201,6 +239,7 @@ private struct RailItem: View {
     var muted = false
     let selected: Bool
     let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -223,7 +262,9 @@ private struct RailItem: View {
             .contentShape(.rect(cornerRadius: 9))
         }
         .buttonStyle(.plain)
-        .help(title)
+        .onHover { hovering = $0 }
+        .anchorPreference(key: RailHoverKey.self, value: .bounds) { hovering ? RailHover(title: title, anchor: $0) : nil }
+        .accessibilityLabel(title)
     }
 }
 
