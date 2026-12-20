@@ -59,6 +59,7 @@ struct MenuBarContent: View {
                             feed
                         }
                     }
+                    .modifier(RailHoverLabel())
                 } else {
                     TopicGrid(topics: sortedTopics, counts: TopicCounts(visibleUnread), selected: $selected, subscribe: subscribe)
                     Divider()

@@ -119,22 +119,7 @@ struct Sidebar: View {
                             Button("Edit Topic…") { app.sheet = .editTopic(topic.id) }
                             Divider()
                             Button("Mark All Read") { app.library.markAllRead(topicID: topic.id) }
-                            Menu("Notifications") {
-                                Picker("Notify for", selection: Binding(get: { topic.minPriority }, set: { app.library.setMinPriority(topic, $0) })) {
-                                    ForEach(PriorityLevel.all, id: \.value) { level in
-                                        Text(level.title).tag(level.value)
-                                    }
-                                }
-                                .pickerStyle(.inline)
-                                Divider()
-                                if topic.isMuted {
-                                    Button("Unmute") { app.library.muteTopic(topic, nil) }
-                                } else {
-                                    ForEach(MuteOption.allCases) { option in
-                                        Button("Mute \(option.title.prefix(1).lowercased())\(option.title.dropFirst())") { app.library.muteTopic(topic, option) }
-                                    }
-                                }
-                            }
+                            TopicNotificationsMenu(topic: topic)
                             if server.auth != .none && (server.reservationsEnabled || !topic.reservation.isEmpty) {
                                 Menu("Reservation") {
                                     ForEach(Reservation.options, id: \.value) { option in
@@ -256,6 +241,30 @@ struct StatusDot: View {
         case .idle: "No topics"
         case let .waiting(_, reason): reason
         case let .failed(reason): reason
+        }
+    }
+}
+
+struct TopicNotificationsMenu: View {
+    @Environment(AppModel.self) private var app
+    let topic: Topic
+
+    var body: some View {
+        Menu("Notifications") {
+            Picker("Notify for", selection: Binding(get: { topic.minPriority }, set: { app.library.setMinPriority(topic, $0) })) {
+                ForEach(PriorityLevel.all, id: \.value) { level in
+                    Text(level.title).tag(level.value)
+                }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            if topic.isMuted {
+                Button("Unmute") { app.library.muteTopic(topic, nil) }
+            } else {
+                ForEach(MuteOption.allCases) { option in
+                    Button("Mute \(option.title.prefix(1).lowercased())\(option.title.dropFirst())") { app.library.muteTopic(topic, option) }
+                }
+            }
         }
     }
 }

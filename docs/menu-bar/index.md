@@ -32,7 +32,7 @@ Choose the layout in **Settings › Appearance › Menu bar topics**.
 | Grid | All, your 6 most recent topics, then **Subscribe** or **N more** |
 | Rail | Every topic down the left edge. Hover for the name |
 
-Topics are ordered by their latest message. Counts turn red when a topic has an urgent message. Click a topic to filter the messages below, click it again for All.
+Topics are ordered by their latest message. Counts turn red when a topic has an urgent message. Click a topic to filter the messages below, click it again for All. Right click a topic to mute it or set its minimum priority.
 
 ## Messages
 
