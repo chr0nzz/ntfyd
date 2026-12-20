@@ -62,6 +62,7 @@ struct TopicGrid: View {
                 ) {
                     selected = selected == topic.id ? nil : topic.id
                 }
+                .contextMenu { TopicNotificationsMenu(topic: topic) }
             }
             if rest.isEmpty {
                 TopicTile(title: "Subscribe", symbol: "plus", selected: false, action: subscribe)
@@ -179,6 +180,7 @@ struct TopicRail: View {
                     ) {
                         selected = selected == topic.id ? nil : topic.id
                     }
+                    .contextMenu { TopicNotificationsMenu(topic: topic) }
                 }
                 RailItem(title: "Subscribe to topic", symbol: "plus", selected: false, action: subscribe)
                     .foregroundStyle(.secondary)
