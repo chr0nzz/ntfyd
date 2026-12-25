@@ -100,6 +100,7 @@ final class AppModel {
         #if DEBUG
         DemoSeed.apply(to: container.mainContext)
         #endif
+        Ingest.purgeHidden(keep: ConnectionHub.keep, in: container.mainContext)
         Ingest.backfillLastMessage(in: container.mainContext)
         hub = ConnectionHub(container: container)
         notifier = Notifier()

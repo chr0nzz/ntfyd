@@ -116,8 +116,28 @@ struct IngestTests {
         }
         try messages().first { $0.messageID == "m1" }?.isSaved = true
         Ingest.prune(topicID: topic.id, keep: 3, in: context)
-        let left = try messages().map(\.messageID)
+        let left = try messages().filter { !$0.isHidden }.map(\.messageID)
         #expect(left == ["m1", "m8", "m9", "m10"])
+        #expect(try messages().count == 10)
+        #expect(try messages().filter(\.isHidden).allSatisfy(\.isRead))
+    }
+
+    @Test func pruneIgnoresDeletedMessages() throws {
+        for i in 1...6 {
+            Ingest.apply(event("m\(i)", i), to: topic, in: context)
+        }
+        try messages().first { $0.messageID == "m6" }?.isHidden = true
+        Ingest.prune(topicID: topic.id, keep: 5, in: context)
+        #expect(try messages().filter { !$0.isHidden }.count == 5)
+    }
+
+    @Test func purgeRemovesOnlyOldHiddenMessages() throws {
+        for i in 1...10 {
+            Ingest.apply(event("m\(i)", i), to: topic, in: context)
+        }
+        Ingest.prune(topicID: topic.id, keep: 3, in: context)
+        Ingest.purgeHidden(keep: 3, in: context)
+        #expect(try messages().map(\.messageID) == ["m5", "m6", "m7", "m8", "m9", "m10"])
     }
 
     @Test func messagesAreIsolatedPerTopic() throws {
