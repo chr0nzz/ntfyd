@@ -96,12 +96,27 @@ enum Ingest {
 
     static func prune(topicID: UUID, keep: Int, in context: ModelContext) {
         let descriptor = FetchDescriptor<StoredMessage>(
-            predicate: #Predicate { $0.topicID == topicID && !$0.isSaved },
+            predicate: #Predicate { $0.topicID == topicID && !$0.isSaved && !$0.isHidden },
             sortBy: [SortDescriptor(\.time, order: .reverse)]
         )
-        guard let all = try? context.fetch(descriptor), all.count > keep else { return }
-        for message in all.dropFirst(max(keep, 0)) {
-            context.delete(message)
+        guard let visible = try? context.fetch(descriptor), visible.count > keep else { return }
+        for message in visible.dropFirst(max(keep, 0)) {
+            message.isHidden = true
+            message.isRead = true
         }
+    }
+
+    static func purgeHidden(keep: Int, in context: ModelContext) {
+        let descriptor = FetchDescriptor<StoredMessage>(
+            predicate: #Predicate { $0.isHidden },
+            sortBy: [SortDescriptor(\.time, order: .reverse)]
+        )
+        guard let hidden = try? context.fetch(descriptor) else { return }
+        for messages in Dictionary(grouping: hidden, by: \.topicID).values {
+            for message in messages.dropFirst(max(keep, 0)) {
+                context.delete(message)
+            }
+        }
+        try? context.save()
     }
 }

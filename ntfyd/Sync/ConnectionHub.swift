@@ -75,6 +75,10 @@ final class ConnectionHub {
 
     static let keepDefault = 500
 
+    static var keep: Int {
+        UserDefaults.standard.object(forKey: Prefs.keepMessages) as? Int ?? keepDefault
+    }
+
     init(container: ModelContainer) {
         self.container = container
     }
@@ -249,8 +253,7 @@ final class ConnectionHub {
     }
 
     private func save(pruning topicID: UUID) {
-        let keep = UserDefaults.standard.object(forKey: Prefs.keepMessages) as? Int ?? Self.keepDefault
-        Ingest.prune(topicID: topicID, keep: keep, in: context)
+        Ingest.prune(topicID: topicID, keep: Self.keep, in: context)
         try? context.save()
     }
 
